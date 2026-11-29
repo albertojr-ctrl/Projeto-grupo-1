@@ -1,9 +1,10 @@
 # Nada de dado, saida ou dependencia local entra na imagem: as planilhas da
 # GEVACZ sao montadas em tempo de execucao, nao copiadas para dentro.
+# web/ NAO entra nesta lista: R/05_mapa.R e R/07_app.R leem
+# web/mapa_template.html e web/app_template.html em tempo de execucao.
 data/
 docs/
 bi/
-web/
 notebooks/
 reports/
 referencia/

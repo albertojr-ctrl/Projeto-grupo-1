@@ -12,7 +12,7 @@ O MIRAVEC lê os dados que a GEVACZ já registra (direto do banco Neon, onde o
 ETL-GEVACZ grava as leituras, ou das planilhas) e responde duas
 perguntas: **onde instalar as próximas estações disseminadoras de
 larvicida (EDLs)** e **se as que já existem reduziram os ovos do
-mosquito**. O resultado é um app com cinco telas, gerado por um pipeline em
+mosquito**. O resultado é um app com seis telas, gerado por um pipeline em
 R que roda de novo com um comando.
 
 > **Para rodar:** siga o [COMO-EXECUTAR.md](COMO-EXECUTAR.md). Resumo no Windows: descompacte
@@ -102,7 +102,7 @@ flowchart LR
 | Dado incompleto aparece como incompleto | Mês incompleto com ponto vazado e linha tracejada; armadilha de cobertura desconhecida com contorno cinza |
 | A incerteza aparece | Intervalo de 95% e teste com três raios na Eficácia |
 | Telas ligadas | O nome de um bairro no Painel abre o Mapa já aproximado nele |
-| Funciona para todos | Tema claro e escuro, celular (360 px) a monitor largo (1920 px), navegação por teclado; axe-core sem violações WCAG 2.2 AA e Lighthouse 100 nas cinco telas (`docs/acessibilidade.md`) |
+| Funciona para todos | Tema claro e escuro, celular (360 px) a monitor largo (1920 px), navegação por teclado; axe-core sem violações WCAG 2.2 AA e Lighthouse 100 nas seis telas (`docs/acessibilidade.md`) |
 | A ideia central numa frase, no topo | "84% das ovitrampas já têm uma EDL a até 500 m, mas os dados ainda não mostram que as EDLs reduziram os ovos...", montada com os números do próprio arquivo |
 
 ### Limites desta versão
@@ -175,8 +175,9 @@ Rscript tests/comparar_neon_planilhas.R
 ```
 
 O produto sai em `data/processed/miravec_app.html`: abra no navegador. São
-cinco telas, nas abas do topo: **Painel**, **Mapa de cobertura**, **Eficácia
-das EDLs**, **Cadastro de EDLs** e **Qualidade dos dados**. A página precisa de
+seis telas, nas abas do topo: **Painel**, **Mapa de cobertura**, **Distância e
+ovos**, **Eficácia das EDLs**, **Cadastro de EDLs** e **Qualidade dos dados**.
+A página precisa de
 internet só para carregar o Vega-Lite do mapa; os dados vão embutidos.
 
 Todos os caminhos do código são relativos à raiz do repositório. Não há
@@ -313,7 +314,7 @@ mostra "Not Started" e precisa ser atualizado pelo grupo.
 │   ├── 04_diagnostico.R     relatório de qualidade e verificações
 │   ├── 05_mapa.R            camadas GeoJSON do mapa
 │   ├── 06_eficacia.R        as EDLs funcionaram? (diferença-em-diferenças)
-│   ├── 07_app.R             app MIRAVEC: as cinco telas
+│   ├── 07_app.R             app MIRAVEC: as seis telas
 │   ├── 08_carga.R           SHA-256 das fontes, auditoria e banco SQLite
 │   └── 09_bi.R              modelo estrela para o Power BI
 ├── web/app_template.html    app (HTML + Vega-Lite); o pipeline injeta os dados

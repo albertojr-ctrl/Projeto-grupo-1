@@ -17,13 +17,19 @@ Este guia é para quem nunca usou R. Escolha o que você quer fazer:
 
 ## Parte 0. Só ver (sem instalar nada)
 
-1. Descompacte o `miravec-completo.zip` (botão direito > **Extrair tudo**).
-2. Abra a pasta `miravec-main` e dê dois cliques em:
-   - **`miravec_app.html`**: o app, com as cinco telas (Painel, Mapa de cobertura,
-     Eficácia, Cadastro de EDLs, Qualidade dos dados). O mapa precisa de internet.
-   - **`reports/relatorio-eda.html`**: o relatório de análise.
+O app está publicado em <https://pedraocoder.github.io/miravec/>. Abre no
+navegador, em qualquer computador ou celular, sem instalar nada.
 
-Os dois abrem no navegador, com os dados já dentro.
+São seis telas, nas abas do topo: Painel, Mapa de cobertura, Distância e ovos,
+Eficácia das EDLs, Cadastro de EDLs e Qualidade dos dados. O mapa precisa de
+internet para carregar a biblioteca de gráficos; o resto dos dados já vai
+embutido na página.
+
+Quem tiver o repositório em mãos pode abrir os mesmos arquivos direto do disco,
+sem servidor:
+
+- **`docs/index.html`**: o app (é a cópia que está publicada).
+- **`reports/relatorio-eda.html`**: o relatório de análise exploratória.
 
 ---
 

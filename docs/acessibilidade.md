@@ -132,8 +132,8 @@ acessível pelo teclado no ranking e nas tabelas do Painel.
 ## 8. Auditoria automática (axe-core e Lighthouse)
 
 `cd tests/web && npm install && node auditar_acessibilidade.js` roda o axe-core com as regras
-WCAG 2.0, 2.1 e 2.2 (A e AA) nas cinco telas, nos dois temas, e o Lighthouse (categoria
-acessibilidade) nas cinco telas. Os relatórios ficam em `docs/acessibilidade/`:
+WCAG 2.0, 2.1 e 2.2 (A e AA) nas seis telas, nos dois temas, e o Lighthouse (categoria
+acessibilidade) nas seis telas. Os relatórios ficam em `docs/acessibilidade/`:
 `resumo.md`, `axe.json` e `lighthouse-<tela>.html`.
 
 Na primeira rodada, as duas ferramentas acharam cinco problemas, todos corrigidos:
