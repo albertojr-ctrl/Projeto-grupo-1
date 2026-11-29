@@ -1,0 +1,305 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.5.0/schema.json",
+  "name": "983a017219824cbd2188",
+  "position": {
+    "x": 24,
+    "y": 208,
+    "z": 7000,
+    "height": 400,
+    "width": 1232,
+    "tabOrder": 7000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "id_edl"
+                }
+              },
+              "queryRef": "dim_edl.id_edl",
+              "nativeQueryRef": "id_edl"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "nome"
+                }
+              },
+              "queryRef": "dim_edl.nome",
+              "nativeQueryRef": "nome"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "categoria"
+                }
+              },
+              "queryRef": "dim_edl.categoria",
+              "nativeQueryRef": "categoria"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "bairro"
+                }
+              },
+              "queryRef": "dim_edl.bairro",
+              "nativeQueryRef": "bairro"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "logradouro"
+                }
+              },
+              "queryRef": "dim_edl.logradouro",
+              "nativeQueryRef": "logradouro"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "EDLs ativas"
+                }
+              },
+              "queryRef": "_Medidas.EDLs ativas",
+              "nativeQueryRef": "EDLs ativas",
+              "displayName": "EDLs"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "data_instalacao"
+                }
+              },
+              "queryRef": "dim_edl.data_instalacao",
+              "nativeQueryRef": "data_instalacao"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "precisao_data"
+                }
+              },
+              "queryRef": "dim_edl.precisao_data",
+              "nativeQueryRef": "precisao_data",
+              "displayName": "Precisão da data"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "coordenada"
+                }
+              },
+              "queryRef": "dim_edl.coordenada",
+              "nativeQueryRef": "coordenada",
+              "displayName": "Origem da coordenada"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_edl"
+                    }
+                  },
+                  "Property": "status"
+                }
+              },
+              "queryRef": "dim_edl.status",
+              "nativeQueryRef": "status"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "dim_edl"
+                  }
+                },
+                "Property": "bairro"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "12D"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#1B2420'"
+                    }
+                  }
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "Título página cadastro"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Um ponto estratégico por linha. Precisão da data: dia quando a planilha traz a data exata, mês quando a anotação diz só o mês (nesse caso vale o dia 01). Origem da coordenada: planilha, shapefile (recuperada) ou sem coordenada.'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#47524C'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

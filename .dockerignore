@@ -1,0 +1,20 @@
+# Nada de dado, saida ou dependencia local entra na imagem: as planilhas da
+# GEVACZ sao montadas em tempo de execucao, nao copiadas para dentro.
+data/
+docs/
+bi/
+web/
+notebooks/
+reports/
+referencia/
+integracao/
+renv/
+.git/
+node_modules/
+tests/web/node_modules/
+__pycache__/
+*.Rproj
+.Rhistory
+.RData
+.env
+.env.local

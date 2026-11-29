@@ -1,0 +1,6 @@
+Validação contra o schema do Vega-Lite 5.21.0
+Data: 2026-11-20
+
+padrão: VÁLIDA (4 camadas)
+só pontos quentes: VÁLIDA (4 camadas)
+DS VI: VÁLIDA (4 camadas)

@@ -1,0 +1,5 @@
+/// Pasta com os CSV do modelo estrela (saída de Rscript executar_pipeline.R).
+expression PastaDados = "C:\Users\Pedro\Desktop\repo_completo\miravec-main\data\processed\bi" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: fa83958b-b03a-5e99-8685-7b3a07e7fd18
+
+	annotation PBI_ResultType = Text

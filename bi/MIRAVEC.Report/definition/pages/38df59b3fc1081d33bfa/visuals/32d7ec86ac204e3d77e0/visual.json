@@ -1,0 +1,136 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.5.0/schema.json",
+  "name": "32d7ec86ac204e3d77e0",
+  "position": {
+    "x": 24,
+    "y": 624,
+    "z": 12000,
+    "height": 88,
+    "width": 1232,
+    "tabOrder": 12000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Tarefa analítica: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Comparar o mesmo mês entre anos (realizado contra ano anterior)",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Marca e canal: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Coluna; comprimento a partir do zero numa escala comum. Variação como barra separada, a partir do zero",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Interação e o que ela acrescenta: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "O mês escolhido muda só os cartões; o ano escolhido muda só os gráficos. O distrito muda tudo: o gerente do DS vê o seu território sem outro relatório",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

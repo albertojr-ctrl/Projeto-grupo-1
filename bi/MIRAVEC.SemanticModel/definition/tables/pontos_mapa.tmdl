@@ -1,0 +1,108 @@
+/// Pontos do mapa do app: ovitrampas dos últimos 90 dias com a faixa do IDO e EDLs ativas.
+table pontos_mapa
+	lineageTag: 11c6c804-e91e-565b-b904-4ca31621b98a
+
+	column id
+		dataType: string
+		lineageTag: fffe114f-b651-56d7-af84-f3cd6cd001e7
+		summarizeBy: none
+		sourceColumn: id
+
+		annotation SummarizationSetBy = User
+
+	column tipo
+		dataType: string
+		lineageTag: 3192f247-3b05-5f19-8989-813e868faef6
+		summarizeBy: none
+		sourceColumn: tipo
+
+		annotation SummarizationSetBy = User
+
+	column ds
+		dataType: string
+		isHidden
+		lineageTag: f36f4c66-6590-5cc0-90cb-f8ccd9c9a019
+		summarizeBy: none
+		sourceColumn: ds
+
+		annotation SummarizationSetBy = User
+
+	column bairro
+		dataType: string
+		lineageTag: e07dc224-86a1-5479-add4-96160909af40
+		summarizeBy: none
+		sourceColumn: bairro
+
+		annotation SummarizationSetBy = User
+
+	column lat
+		dataType: double
+		isHidden
+		dataCategory: Latitude
+		lineageTag: 6f24693d-c17e-50f6-b83e-c2ce40945e53
+		summarizeBy: none
+		sourceColumn: lat
+
+		annotation SummarizationSetBy = User
+
+	column lon
+		dataType: double
+		isHidden
+		dataCategory: Longitude
+		lineageTag: 031f1708-1c25-5a80-b084-642610e98d3d
+		summarizeBy: none
+		sourceColumn: lon
+
+		annotation SummarizationSetBy = User
+
+	column ido
+		dataType: double
+		isHidden
+		lineageTag: 2591b5e2-29f6-5dcb-a75b-457894ee0334
+		summarizeBy: none
+		sourceColumn: ido
+
+		annotation SummarizationSetBy = User
+
+	column classe_ordem
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 6b07c18f-1192-555e-89b3-16f62c44f823
+		summarizeBy: none
+		sourceColumn: classe_ordem
+
+		annotation SummarizationSetBy = User
+
+	column prioridade
+		dataType: string
+		lineageTag: b0e528b1-db39-5d6e-be2e-f5a576efaeb4
+		summarizeBy: none
+		sourceColumn: prioridade
+
+		annotation SummarizationSetBy = User
+
+	column classe
+		dataType: string
+		lineageTag: ecb6abd4-b8fa-5fc7-a7d9-b9700e2e196d
+		summarizeBy: none
+		sourceColumn: classe
+		sortByColumn: classe_ordem
+
+		annotation SummarizationSetBy = User
+
+	partition pontos_mapa = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "\pontos_mapa.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Colunas = Table.SelectColumns(Cabecalho, {"id", "tipo", "ds", "bairro", "lat", "lon", "ido", "classe_ordem", "prioridade", "classe"}),
+				    // celula vazia do CSV vira nulo antes da troca de tipo
+				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
+				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"id", type text}, {"tipo", type text}, {"ds", type text}, {"bairro", type text}, {"lat", type number}, {"lon", type number}, {"ido", type number}, {"classe_ordem", Int64.Type}, {"prioridade", type text}, {"classe", type text}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table

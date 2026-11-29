@@ -1,0 +1,5 @@
+visao,rampa_clara_para_escura,menor_diferenca_entre_faixas_dE,menor_diferenca_EDL_x_faixas_dE,q1,q2,q3,q4,edl,none
+normal,sim,12.9,98.6,#ec9562,#e0703a,#c04c1b,#8a3510,#2a78d6,#b9bdb5
+deuteranopia,sim,11.7,100.4,#c2b262,#aa9938,#8a7b15,#62570c,#2371d4,#bdbcb5
+protanopia,sim,12.6,89.2,#ad9f5e,#8f8034,#6d6112,#4d4409,#4780da,#bebcb5
+tritanopia,sim,12.6,83.1,#ff8489,#f55864,#d32e43,#981f2e,#008e9c,#b9bcbb

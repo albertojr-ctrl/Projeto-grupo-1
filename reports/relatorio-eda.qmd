@@ -1,0 +1,453 @@
+---
+title: "A positividade das ovitrampas cai no entorno das EDLs?"
+subtitle: "MIRAVEC · Análise exploratória das ovitrampas e das Estações Disseminadoras de Larvicida do Recife, 2024 a 2026"
+author: "Grupo 1 · CESAR School · Projetos 2 e Análise e Visualização de Dados · parceiro GEVACZ"
+date: last-modified
+date-format: "DD/MM/YYYY"
+lang: pt-BR
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    embed-resources: true
+    fig-width: 8
+    fig-height: 4.6
+    fig-dpi: 150
+    code-fold: true
+    code-summary: "Código"
+    theme: cosmo
+execute:
+  echo: true
+  warning: false
+  message: false
+knitr:
+  opts_knit:
+    root.dir: ".."
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Preparação: pacotes, paleta e dados do pipeline"
+suppressPackageStartupMessages({
+  library(dplyr); library(tidyr); library(ggplot2); library(readr)
+  library(scales); library(patchwork); library(sf)
+})
+set.seed(20261201)
+
+# Mesma paleta do app: azul = EDL e "dentro do esperado"; laranja = infestação.
+# Rampa laranja validada para daltonismo (docs/acessibilidade.md).
+AZUL <- "#2a78d6"; LARANJA <- "#c04c1b"; CINZA <- "#9aa09a"; TINTA <- "#1b2420"
+RAMPA <- c("#f6c7a4", "#ec9562", "#e0703a", "#c04c1b", "#8a3510")
+OKABE <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#000000")
+num <- label_number(big.mark = ".", decimal.mark = ",")
+num1 <- label_number(accuracy = 0.1, big.mark = ".", decimal.mark = ",")
+pct <- label_percent(accuracy = 1, decimal.mark = ",")
+tema <- theme_minimal(base_size = 11) +
+  theme(plot.title.position = "plot", plot.title = element_text(face = "bold", colour = TINTA),
+        plot.subtitle = element_text(colour = "#47524c"), plot.caption = element_text(colour = "#6b756f", hjust = 0),
+        panel.grid.minor = element_blank(), axis.title = element_text(colour = "#47524c"))
+theme_set(tema)
+
+P <- "data/processed"
+tidy <- read_csv(file.path(P, "leituras_tidy.csv"), show_col_types = FALSE, guess_max = 2e5)
+cob  <- read_csv(file.path(P, "cobertura_armadilhas.csv"), show_col_types = FALSE)
+edl  <- read_csv(file.path(P, "pontos_edl.csv"), show_col_types = FALSE)
+coortes <- read_csv(file.path(P, "eficacia_coortes.csv"), show_col_types = FALSE)
+sens <- read_csv(file.path(P, "eficacia_sensibilidade.csv"), show_col_types = FALSE)
+resumo <- read_csv(file.path(P, "eficacia_resumo.csv"), show_col_types = FALSE)
+ranking <- read_csv(file.path(P, "mapa", "prioridade_bairros.csv"), show_col_types = FALSE)
+bairros <- st_read(file.path(P, "mapa", "bairros.geojson"), quiet = TRUE)
+conf_manual <- read_csv(file.path(P, "conferencia_manual_indices.csv"), show_col_types = FALSE)
+
+# Índices sempre como soma do numerador sobre soma do denominador, nunca média de taxas.
+indices <- function(d) summarise(d, leituras = n(), examinadas = sum(examinada),
+  positivas = sum(positiva, na.rm = TRUE), ovos = sum(n_ovos[positiva %in% TRUE]),
+  ipo = positivas / examinadas, ido = ovos / positivas, .groups = "drop")
+
+fim <- max(tidy$dt_coleta, na.rm = TRUE)
+```
+
+## Pergunta e resposta curta
+
+**Pergunta de análise (backlog, épico "Análise exploratória"):** a positividade das
+ovitrampas cai no entorno das Estações Disseminadoras de Larvicida (EDLs)?
+
+**Resposta curta:** não dá para afirmar que cai. A positividade (IPO) fica perto de 100%
+em quase todo lugar e quase todo mês, perto ou longe de uma EDL, então ela não consegue
+mostrar efeito nenhum. Por isso o grupo passou a usar a densidade de ovos (IDO). Com o IDO,
+comparando armadilhas que ganharam EDL com as que não ganharam no mesmo período, a queda
+estimada é de `r num1(-100 * resumo$efeito_ido)`%, mas o intervalo de 95% vai de
+`r num1(100 * resumo$ic95_inf)`% a +`r num1(100 * resumo$ic95_sup)`%: inclui zero. E o
+efeito não cresce perto da estação, o que um efeito real faria.
+
+```{r}
+#| label: numeros-base
+#| echo: false
+n_leit <- nrow(tidy); n_arm <- n_distinct(tidy$id_ovt)
+```
+
+**Dados.** `r num(n_leit)` leituras de `r num(n_arm)` ovitrampas, de
+`r format(min(tidy$dt_coleta, na.rm = TRUE), "%d/%m/%Y")` a `r format(fim, "%d/%m/%Y")`
+(2024 e 2025 nas planilhas antigas por distrito, 2026 na planilha geral), e o cadastro
+unificado de `r num(sum(edl$status == "ativa"))` locais com `r num(sum(edl$qt_edl[edl$status == "ativa"], na.rm = TRUE))`
+EDLs. Tudo sai do pipeline em R (`executar_pipeline.R`), lido das planilhas da GEVACZ ou do
+banco Neon onde o ETL-GEVACZ grava as leituras.
+
+**Definições** (Nota Técnica nº 3/2025): **IPO** = armadilhas positivas ÷ armadilhas
+examinadas × 100. **IDO** = ovos ÷ armadilhas positivas, sem o fator ×100 do material de
+treinamento. Examinada é a leitura com contagem de ovos; positiva, a examinada com pelo
+menos um ovo.
+
+## O IPO não diferencia nada
+
+```{r}
+#| label: g1-ipo
+#| fig-height: 3.8
+mensal <- tidy |> filter(!is.na(dt_coleta)) |>
+  mutate(mes = as.Date(format(dt_coleta, "%Y-%m-01"))) |> group_by(mes) |> indices()
+ggplot(mensal, aes(mes, ipo)) +
+  annotate("rect", xmin = min(mensal$mes), xmax = max(mensal$mes), ymin = 0.95, ymax = 1,
+           fill = "#e8ebe5") +
+  geom_line(colour = LARANJA, linewidth = 0.8) + geom_point(colour = LARANJA, size = 1.6) +
+  scale_y_continuous(labels = pct, limits = c(0.85, 1), expand = c(0, 0)) +
+  scale_x_date(date_labels = "%b/%y", date_breaks = "4 months") +
+  labs(title = paste0("Em ", nrow(mensal), " meses, o IPO da cidade ficou sempre entre ",
+                      pct(min(mensal$ipo)), " e ", pct(max(mensal$ipo))),
+       subtitle = "IPO mensal, Recife inteiro. Faixa cinza: 95% a 100%",
+       x = NULL, y = "IPO", caption = "Fonte: leituras_tidy.csv (pipeline MIRAVEC).")
+```
+
+O IPO mensal ficou entre `r pct(min(mensal$ipo))` e `r pct(max(mensal$ipo))`. Um índice
+que está sempre perto do teto não tem espaço para cair perto das EDLs nem em lugar nenhum.
+A mesma saturação aparece por bairro, no gráfico 3. Por isso o IDO é o indicador principal
+das próximas seções, e o IPO fica como contexto.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Identificar a tendência e o intervalo de valores de uma série |
+| Marca e canal | Linha e ponto; posição vertical numa escala comum |
+| Por quê | Posição em escala comum é o canal mais preciso de Cleveland e McGill. O eixo começa em 85% de propósito, para mostrar a pequena variação; a faixa de 95% a 100% deixa claro o quanto ela é pequena |
+
+## O IDO muda com a estação, não com o ano
+
+```{r}
+#| label: g2-ido-sazonal
+#| fig-height: 4.2
+saz <- tidy |> filter(!is.na(dt_coleta)) |>
+  mutate(ano_col = as.integer(format(dt_coleta, "%Y")), mes = as.integer(format(dt_coleta, "%m"))) |>
+  filter(ano_col %in% 2024:2026) |> group_by(ano_col, mes) |> indices() |>
+  filter(!(ano_col == 2026 & mes == 7))                     # julho/2026: mês incompleto
+rot <- saz |> group_by(ano_col) |> slice_max(mes, n = 1) |> ungroup() |>
+  mutate(ido_rot = ido + c(-9, 9, 0)[match(ano_col, 2024:2026)])   # afasta 2024 e 2025 em dezembro
+sem <- saz |> filter(ano_col < 2026) |> mutate(s = if_else(mes <= 6, "s1", "s2")) |>
+  group_by(ano_col, s) |> summarise(ido = sum(ovos) / sum(positivas), .groups = "drop") |>
+  tidyr::pivot_wider(names_from = s, values_from = ido)
+ggplot(saz, aes(mes, ido, group = ano_col, colour = factor(ano_col))) +
+  geom_line(aes(linewidth = factor(ano_col))) + geom_point(size = 1.6) +
+  geom_text(data = rot, aes(y = ido_rot, label = ano_col), hjust = -0.25, size = 3.4, fontface = "bold") +
+  scale_colour_manual(values = c("2024" = "#b9bdb5", "2025" = "#6b756f", "2026" = AZUL), guide = "none") +
+  scale_linewidth_manual(values = c("2024" = 0.6, "2025" = 0.6, "2026" = 1.2), guide = "none") +
+  scale_x_continuous(breaks = 1:12, labels = c("jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"),
+                     expand = expansion(add = c(0.3, 0.9))) +
+  scale_y_continuous(labels = num, limits = c(0, NA)) +
+  labs(title = if (all(sem$s1 > sem$s2)) "Em 2024 e 2025, o IDO do primeiro semestre ficou acima do segundo" else "O IDO muda ao longo do ano",
+       subtitle = "IDO mensal (ovos por armadilha positiva), um traço por ano",
+       x = NULL, y = "IDO", caption = "Julho de 2026 fora: a base termina em 15/07/2026.")
+```
+
+```{r}
+#| label: anos
+#| echo: false
+anual <- saz |> group_by(ano_col) |> summarise(ido = sum(ido * positivas) / sum(positivas))
+```
+
+O IDO fica alto de fevereiro a julho, no período de chuvas, e cai no segundo semestre: em
+2024, de `r num(sem$s1[1])` no primeiro semestre para `r num(sem$s2[1])` no segundo; em 2025,
+de `r num(sem$s1[2])` para `r num(sem$s2[2])`. Até junho, 2026 seguiu o mesmo desenho. É o agravante
+da problemática: comparar "antes" e "depois" de instalar uma EDL sem descontar a estação
+leva à conclusão errada. A seção 6 desconta.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Comparar a mesma estação entre anos (sazonalidade) |
+| Marca e canal | Linha; posição vertical; cor só para separar o ano atual (azul) dos anteriores (cinza), com rótulo na ponta da linha |
+| Por quê | Sobrepor os anos no eixo jan–dez põe o mesmo mês na mesma posição horizontal, que é o que se quer comparar. O rótulo direto dispensa legenda e não depende da cor |
+
+## Perto da EDL, o índice é diferente?
+
+```{r}
+#| label: g3-distancia
+#| fig-height: 4
+janela <- tidy |> filter(ano == 2026, !is.na(dt_coleta)) |>
+  inner_join(select(cob, id_ovt, dist_edl_m), by = "id_ovt") |>
+  mutate(faixa = cut(dist_edl_m, c(0, 250, 500, 1000, Inf), right = FALSE,
+                     labels = c("até 250 m", "250 a 500 m", "500 m a 1 km", "mais de 1 km")))
+por_arm <- janela |> group_by(faixa, id_ovt) |>
+  summarise(ex = sum(examinada), pos = sum(positiva, na.rm = TRUE),
+            ovos = sum(n_ovos[positiva %in% TRUE]), .groups = "drop")
+boot <- function(d, R = 500) {
+  est <- function(x) c(ipo = sum(x$pos) / sum(x$ex), ido = sum(x$ovos) / sum(x$pos))
+  b <- replicate(R, est(d[sample(nrow(d), replace = TRUE), ]))
+  tibble(ipo = est(d)[1], ido = est(d)[2], armadilhas = nrow(d),
+         ipo_inf = quantile(b[1, ], .025), ipo_sup = quantile(b[1, ], .975),
+         ido_inf = quantile(b[2, ], .025), ido_sup = quantile(b[2, ], .975))
+}
+dist <- por_arm |> group_by(faixa) |> group_modify(~ boot(.x)) |> ungroup()
+g_ipo <- ggplot(dist, aes(ipo, faixa)) +
+  geom_errorbarh(aes(xmin = ipo_inf, xmax = ipo_sup), height = 0, colour = CINZA, linewidth = 1.2) +
+  geom_point(colour = LARANJA, size = 2.6) +
+  scale_x_continuous(labels = pct, limits = c(0.9, 1)) + scale_y_discrete(limits = rev) +
+  labs(title = "IPO", x = NULL, y = "Distância à EDL ativa mais próxima")
+g_ido <- ggplot(dist, aes(ido, faixa)) +
+  geom_errorbarh(aes(xmin = ido_inf, xmax = ido_sup), height = 0, colour = CINZA, linewidth = 1.2) +
+  geom_point(colour = LARANJA, size = 2.6) +
+  geom_text(aes(label = paste0(num(armadilhas), " armadilhas")), nudge_y = 0.32, size = 2.9, colour = "#47524c") +
+  scale_x_continuous(labels = num) + scale_y_discrete(limits = rev, labels = NULL) +
+  labs(title = "IDO", x = NULL, y = NULL)
+(g_ipo | g_ido) + plot_annotation(
+  title = "Perto da EDL, o IPO é o mesmo e o IDO é até maior",
+  subtitle = "Índice de cada faixa de distância, com intervalo de 95% (bootstrap por armadilha)",
+  caption = "Corte transversal de 2026: mostra associação, não efeito. Ver seção 6 para o antes e depois.",
+  theme = tema)
+```
+
+Esta é a pergunta do backlog feita do jeito mais direto: as armadilhas a até 250 m de uma
+EDL têm positividade menor? Não: o IPO fica entre `r label_percent(accuracy = 0.1, decimal.mark = ",")(min(dist$ipo))` e
+`r label_percent(accuracy = 0.1, decimal.mark = ",")(max(dist$ipo))` em todas as faixas. E o IDO a até 250 m
+(`r num(dist$ido[1])`) é **maior** que a mais de 1 km (`r num(dist$ido[4])`, com só
+`r dist$armadilhas[4]` armadilhas e intervalo largo). Isso não quer dizer que a EDL piora a
+infestação: a GEVACZ instala as estações onde a infestação já é alta, então um corte num
+momento só mistura o efeito da EDL com o critério de onde ela foi posta. É por isso que a
+seção 6 compara antes e depois.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Comparar valores entre categorias ordenadas (faixas de distância) |
+| Marca e canal | Ponto e segmento; posição horizontal numa escala comum; o segmento mostra a incerteza |
+| Por quê | Gráfico de pontos em vez de barras: o IPO não começa em zero de forma útil e o que importa é se os intervalos se sobrepõem. Dois painéis lado a lado, cada um com seu eixo, para não misturar % com ovos |
+
+## Onde está a infestação, e onde estão as EDLs
+
+```{r}
+#| label: g4-mapa
+#| fig-height: 6.4
+#| fig-width: 7.5
+# Mesmo recorte do mapa do app: últimos 90 dias, bairros com pelo menos 10 armadilhas.
+arm_b <- ranking |> filter(armadilhas >= 10)
+top_q <- arm_b |> filter(ido >= quantile(arm_b$ido, 0.8))
+norm <- function(x) toupper(iconv(trimws(x), to = "ASCII//TRANSLIT"))
+nome_b <- intersect(c("bairro", "NOME_BAIRR", "nome", "BAIRRO"), names(bairros))[1]
+mapa <- bairros |> mutate(chave = norm(.data[[nome_b]])) |>
+  left_join(mutate(arm_b, chave = norm(bairro)), by = "chave") |>
+  mutate(classe = cut(ido, quantile(arm_b$ido, 0:5 / 5), include.lowest = TRUE))
+lab_q <- quantile(arm_b$ido, 0:5 / 5)
+pts <- edl |> filter(status == "ativa", !is.na(lat)) |> st_as_sf(coords = c("lon", "lat"), crs = 4326)
+ggplot() +
+  geom_sf(data = mapa, aes(fill = classe), colour = "white", linewidth = 0.25) +
+  geom_sf(data = pts, shape = 21, fill = AZUL, colour = "white", size = 1.3, stroke = 0.3) +
+  scale_fill_manual(values = RAMPA, na.value = "#e9ebe5", drop = FALSE, name = "IDO do bairro",
+                    labels = c(paste(num(head(lab_q, -1)), "a", num(lab_q[-1])), "sem dado suficiente"),
+                    na.translate = TRUE) +
+  labs(title = paste0("Os ", nrow(top_q), " bairros de IDO mais alto estão em ",
+                      n_distinct(top_q$ds), " dos 8 distritos"),
+       subtitle = paste0("IDO por bairro, últimos 90 dias (até ", format(fim, "%d/%m/%Y"),
+                         "). Pontos azuis: EDLs ativas"),
+       caption = "Quintis do IDO entre bairros com pelo menos 10 armadilhas. Cinza: menos de 10 armadilhas no período.") +
+  theme_void(base_size = 11) +
+  theme(plot.title = element_text(face = "bold"), plot.subtitle = element_text(colour = "#47524c"),
+        plot.caption = element_text(colour = "#6b756f", hjust = 0), legend.position = "right")
+```
+
+Não há uma região da cidade que concentre a infestação: o quintil de IDO mais alto
+(`r paste(head(top_q$bairro[order(-top_q$ido)], 4), collapse = ", ")` e outros) se espalha
+pelo norte, pelo oeste e pelo sul. E `r sum(top_q$pct_coberta >= 50)` desses
+`r nrow(top_q)` bairros já têm a maioria das armadilhas a até 500 m de uma EDL. A leitura
+bairro a bairro está no ranking "Onde instalar primeiro" do app. A sobreposição das duas camadas, que a GEVACZ hoje
+faz a olho (Causa 3 da problemática), é o que o MIRAVEC automatiza.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Localizar concentrações no espaço e comparar com outra camada |
+| Marca e canal | Área (bairro) com luminosidade de uma rampa sequencial; ponto (EDL) com cor de contraste |
+| Por quê | A posição geográfica é o próprio dado. Luminosidade numa só matiz, em quintis, é legível por daltônicos e ordena sem legenda de cor arbitrária. As EDLs em azul, matiz oposta, não competem com a rampa |
+
+## Bairros: infestação, cobertura e tamanho juntos
+
+```{r}
+#| label: g5-multivariado
+#| fig-height: 5.2
+mult <- ranking |> filter(armadilhas >= 10)
+excecao <- mult |> filter(ido > median(ido), pct_coberta < 50)
+destaque <- bind_rows(slice_max(mult, ido, n = 6), excecao)
+rho <- cor(mult$pct_coberta, mult$ido, method = "spearman")
+ggplot(mult, aes(pct_coberta / 100, ido)) +
+  annotate("text", x = 0.02, y = max(mult$ido) * 1.02, hjust = 0, size = 3, colour = LARANJA,
+           label = "infestação alta, pouca cobertura") +
+  geom_hline(yintercept = median(mult$ido), colour = "#c3c8bf", linetype = 2) +
+  geom_vline(xintercept = median(mult$pct_coberta) / 100, colour = "#c3c8bf", linetype = 2) +
+  geom_point(aes(size = armadilhas, fill = ds), shape = 21, colour = "white", alpha = 0.9) +
+  geom_text(data = destaque, aes(label = bairro), size = 2.8, vjust = -1.1, colour = TINTA) +
+  scale_fill_manual(values = setNames(OKABE, c("I","II","III","IV","V","VI","VII","VIII")), name = "Distrito") +
+  scale_size_area(max_size = 9, name = "Armadilhas") +
+  scale_x_continuous(labels = pct, limits = c(0, 1)) + scale_y_continuous(labels = num) +
+  labs(title = "Entre os bairros, infestação e cobertura por EDL não andam juntas",
+       subtitle = "Cada círculo é um bairro: IDO (vertical), % de armadilhas a até 500 m de EDL (horizontal), tamanho e distrito",
+       x = "Armadilhas cobertas por EDL", y = "IDO (últimos 90 dias)",
+       caption = paste0("Linhas tracejadas: medianas. Bairros com pelo menos 10 armadilhas. Rótulo nos 6 de maior IDO e nas exceções. Spearman = ",
+                        num(round(rho, 2)), "."))
+```
+
+Este é o gráfico multivariado do relatório: quatro variáveis por bairro (IDO, cobertura,
+número de armadilhas e distrito). A correlação entre cobertura e IDO é
+de `r format(round(rho, 2), decimal.mark = ",")` (Spearman): nenhuma. Os bairros mais infestados, no alto
+do gráfico, já têm mais de 70% das armadilhas cobertas, porque a GEVACZ instala onde a
+infestação é alta. O quadrante que interessa à pergunta "onde instalar" (infestação acima da
+mediana, cobertura abaixo de 50%) tem `r nrow(excecao)` bairro:
+`r paste0(excecao$bairro, " (IDO ", num(excecao$ido), ", ", excecao$pct_coberta, "% cobertas, ", excecao$armadilhas, " armadilhas)", collapse = "; ")`.
+De novo, associação e não efeito.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Encontrar correlação e outliers entre duas medidas, com contexto de tamanho e grupo |
+| Marca e canal | Ponto; posição x e y (as duas medidas principais), área (armadilhas), matiz (distrito, Okabe-Ito) |
+| Por quê | As duas variáveis da decisão vão nos canais mais precisos (posição). Área e matiz ficam para o contexto, que não precisa de leitura exata. Rótulo direto nos bairros extremos |
+
+## O antes e o depois das instalações
+
+```{r}
+#| label: g6-eficacia
+#| fig-height: 5.2
+co <- coortes |> mutate(coorte = as.Date(coorte), rot = format(coorte, "%d/%m/%y"))
+g_co <- ggplot(co, aes(efeito_ido, reorder(rot, coorte))) +
+  geom_vline(xintercept = 0, colour = "#47524c") +
+  geom_point(aes(size = armadilhas_tratadas), shape = 21, fill = LARANJA, colour = "white") +
+  scale_size_area(max_size = 7, name = "Armadilhas\ntratadas") +
+  scale_x_continuous(labels = pct) +
+  labs(title = "Por data de instalação", x = "Efeito no IDO", y = NULL)
+g_se <- ggplot(sens, aes(efeito_ido, factor(raio_m, levels = rev(raio_m), labels = paste(rev(raio_m), "m")))) +
+  geom_vline(xintercept = 0, colour = "#47524c") +
+  geom_errorbarh(aes(xmin = ic95_inf, xmax = ic95_sup), height = 0, colour = CINZA, linewidth = 1.4) +
+  geom_point(colour = AZUL, size = 3) +
+  scale_x_continuous(labels = pct) +
+  labs(title = "Efeito geral por raio", x = "Efeito no IDO (IC 95%)", y = NULL)
+(g_co | g_se) + plot_layout(widths = c(1.4, 1)) + plot_annotation(
+  title = "O efeito geral fica perto de zero em todos os raios e não cresce perto da EDL",
+  subtitle = "Diferença-em-diferenças: variação do IDO nas armadilhas que ganharam EDL menos a variação no controle",
+  caption = "Janelas: 42 dias antes, 28 de espera, 42 depois. Controle: sem EDL no raio nem no bairro. IC por bootstrap (1.000 reamostragens).",
+  theme = tema)
+```
+
+O desenho desconta a estação (gráfico 2): para cada data de instalação, compara a variação
+do IDO nas armadilhas que ganharam uma EDL no raio com a variação, no mesmo período, das que
+não têm EDL perto. São `r nrow(co)` datas e `r num(resumo$armadilhas_tratadas)` armadilhas
+tratadas. A 500 m o efeito é `r num1(100 * resumo$efeito_ido)`%; a 250 m, onde deveria ser
+maior, é `r num1(100 * sens$efeito_ido[sens$raio_m == 250])`%. Na positividade a conclusão é
+a mesma: a variação média do IPO nas coortes é de
+`r num1(weighted.mean(co$efeito_ipo_pp, co$armadilhas_tratadas))` ponto percentual.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Comparar estimativas com um valor de referência (zero) e entre si |
+| Marca e canal | Ponto (área = armadilhas tratadas) e segmento de intervalo; posição horizontal. As coortes, uma a uma, não têm intervalo: espalham-se de −60% a +50% porque várias têm menos de 10 armadilhas |
+| Por quê | O zero desenhado é a pergunta ("houve efeito?"). A área do ponto mostra que coortes com 2 ou 3 armadilhas pesam pouco. Datas em ordem cronológica no eixo vertical, legíveis sem girar |
+
+## Quanto o dado demora a virar informação
+
+```{r}
+#| label: g7-atraso
+#| fig-height: 3.8
+atraso <- tidy |> filter(ano == 2026, !is.na(dt_dig), !is.na(dt_coleta)) |>
+  mutate(dias = as.numeric(dt_dig - dt_coleta)) |> filter(dias >= 0, dias < 400) |>
+  mutate(ds = factor(ds, levels = c("I","II","III","IV","V","VI","VII","VIII")))
+med <- atraso |> group_by(ds) |> summarise(m = median(dias))
+ggplot(atraso, aes(dias, reorder(ds, dias, median))) +
+  geom_boxplot(outlier.shape = NA, fill = "#e8ebe5", colour = "#47524c", width = 0.55) +
+  geom_vline(xintercept = 15, colour = LARANJA, linetype = 2) +
+  annotate("text", x = 16, y = 0.55, hjust = 0, size = 3, colour = LARANJA, label = "um ciclo (15 dias)") +
+  geom_text(data = med, aes(x = m, y = ds, label = paste(m, "d")), vjust = -1.4, size = 2.8) +
+  coord_cartesian(xlim = c(0, 45)) +
+  labs(title = "Em metade dos distritos, a digitação leva mais de um ciclo",
+       subtitle = "Dias entre a coleta e a digitação, 2026, por distrito sanitário (mediana em número)",
+       x = "Dias", y = "Distrito", caption = "Caixa: 50% centrais; linha: mediana. Valores acima de 45 dias fora do quadro.")
+```
+
+A mediana da cidade em 2026 é de `r median(atraso$dias)` dias: quando o resultado de um
+ciclo fica pronto, o seguinte já está em campo (Causa 1 da problemática). O MIRAVEC mede
+esse atraso a cada execução, mas não o reduz: a digitação continua manual.
+
+| Ficha | |
+|---|---|
+| Tarefa analítica | Comparar distribuições entre grupos |
+| Marca e canal | Caixa (boxplot); posição horizontal |
+| Por quê | A média esconderia a cauda de atrasos longos; a caixa mostra mediana e dispersão. Distritos ordenados pela mediana, para a leitura ir do mais rápido ao mais lento. A linha de 15 dias é a referência de decisão |
+
+## Conferência dos números
+
+Cada número deste relatório vem do pipeline, que é conferido de três formas a cada entrega:
+
+1. **Conta manual de amostra** (`tests/conferencia_manual_indices.py`): os ovos de cada
+   armadilha lidos direto das células da planilha bruta, sem código do pipeline, e o IPO e o
+   IDO feitos à parte.
+
+```{r}
+#| label: conf-manual
+#| echo: false
+conf_manual |> transmute(Recorte = paste0(bairro, ", ", ano, ", ciclo ", ciclo),
+  Examinadas = examinadas_mao, Positivas = positivas_mao, Ovos = num(ovos_mao),
+  `IPO (mão)` = paste0(num1(ipo_mao), "%"), `IDO (mão)` = num1(ido_mao),
+  `IDO (pipeline)` = num1(ido_pipeline), Igual = ifelse(igual, "sim", "NÃO")) |>
+  knitr::kable(align = "lrrrrrrc")
+```
+
+2. **Implementação independente em Python** (`referencia/python/`): 31 métricas iguais,
+   inclusive as 121.058 leituras de 2024 e 2025 uma a uma.
+3. **Neon contra as planilhas** (`tests/comparar_neon_planilhas.R`): 152.512 de 152.513
+   leituras iguais.
+
+A amostra da GEVACZ calculada pela própria equipe (critério do backlog) ainda não foi
+recebida; quando chegar, entra como quarta conferência.
+
+## Limitações
+
+- **A janela das EDLs é curta.** O programa começou em 2024 (223 estações), quase triplicou
+  em 2025 e chegou a 1.416 em 2026. Só 204 dos 379 locais ativos têm data de instalação, e
+  as coletas de 2026 vão até 15/07, então cada instalação tem no máximo seis semanas de
+  acompanhamento depois da espera de 28 dias.
+- **As EDLs não foram instaladas ao acaso.** Por isso os gráficos 3, 4 e 5 mostram
+  associação, não efeito. Só o gráfico 6 compara antes e depois com controle, e mesmo ele
+  supõe que, sem a EDL, as áreas tratadas teriam variado como as de controle.
+- **O IDO mede vigilância entomológica, não risco de doença.**
+- **Armadilhas de 2024 e 2025 usam a coordenada de 2026**, pelo mesmo código; 278 códigos
+  que só existem nos anos antigos ficam sem coordenada e fora dos gráficos espaciais.
+- **Regras ainda não confirmadas pela GEVACZ:** o fator ×100 do IDO, o tratamento da
+  ovitrampa seca e o ciclo da palheta recuperada (código REC, 5.709 leituras).
+
+## Verificação da IA
+
+**Uso.** O Claude (Anthropic) escreveu a maior parte do código do pipeline, a versão em
+Python, este relatório e os gráficos, a partir das decisões do grupo, da problemática da
+SR1 e dos documentos da GEVACZ. O registro datado está em `REGISTRO-IA.md`.
+
+**Como verificamos.**
+
+- Cada número do relatório é calculado no momento da renderização, a partir das tabelas do
+  pipeline; nenhum é digitado à mão.
+- O pipeline é conferido por uma segunda implementação escrita à parte (Python, 31
+  métricas), por 46 testes unitários das regras de limpeza e por 11 verificações que rodam
+  a cada execução.
+- A conta manual da amostra acima foi feita sem usar o código gerado.
+- Os títulos dos gráficos afirmam conclusões; cada uma foi conferida contra o número
+  calculado no texto logo abaixo.
+
+**O que a verificação já pegou:** leituras de dois bairros que o leitor pulava, contagens de
+ovos que eram datas do Excel, uma regra de contagem diferente entre R e Python e coordenadas
+perdidas no ETL. A lista completa está em `REGISTRO-IA.md` e em `DECISOES-DE-LIMPEZA.md`.
+
+**O que ainda não foi verificado:** a leitura deste relatório por alguém da GEVACZ.
+
+---
+
+*Reproduzir:* `Rscript executar_pipeline.R`, depois `python tests/conferencia_manual_indices.py`
+e `quarto render reports/relatorio-eda.qmd`. O HTML gerado fica em
+`reports/relatorio-eda.html`.

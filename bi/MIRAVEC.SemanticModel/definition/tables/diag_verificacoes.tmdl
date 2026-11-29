@@ -1,0 +1,54 @@
+/// Verificações automáticas desta execução e o resultado (sem relação).
+table diag_verificacoes
+	lineageTag: 7abb0982-7ad9-5fe9-932e-2d8e9a5ab152
+
+	column verificacao
+		dataType: string
+		lineageTag: 84b280e6-d933-52e2-a258-ceeae02b5673
+		summarizeBy: none
+		sourceColumn: verificacao
+
+		annotation SummarizationSetBy = User
+
+	column resultado
+		dataType: string
+		lineageTag: 0393925c-0ede-5e9c-a314-0087bfdd639a
+		summarizeBy: none
+		sourceColumn: resultado
+
+		annotation SummarizationSetBy = User
+
+	column passou
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 5a9ff0da-a3c6-5ada-889b-54b53371e535
+		summarizeBy: none
+		sourceColumn: passou
+
+		annotation SummarizationSetBy = User
+
+	column ordem
+		dataType: int64
+		formatString: 0
+		lineageTag: 596a7f4d-5e54-5a6e-b84f-f3195bb37659
+		summarizeBy: none
+		sourceColumn: ordem
+
+		annotation SummarizationSetBy = User
+
+	partition diag_verificacoes = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "\diag_verificacoes.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Colunas = Table.SelectColumns(Cabecalho, {"verificacao", "resultado", "passou", "ordem"}),
+				    // celula vazia do CSV vira nulo antes da troca de tipo
+				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
+				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"verificacao", type text}, {"resultado", type text}, {"passou", Int64.Type}, {"ordem", Int64.Type}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table

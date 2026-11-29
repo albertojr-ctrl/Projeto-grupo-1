@@ -1,0 +1,29 @@
+tema,elemento,frente,fundo,razao,minimo,atende
+claro,texto principal,#1b2420,#fcfcfb,15.5,4.5,sim
+claro,texto secundário,#47524c,#fcfcfb,7.93,4.5,sim
+claro,legendas e notas,#616b65,#fcfcfb,5.38,4.5,sim
+claro,notas sobre o fundo,#616b65,#f4f5f2,5.05,4.5,sim
+claro,número de alerta (pontos quentes),#8a3510,#fcfcfb,7.88,4.5,sim
+claro,texto de destaque azul,#1f5fad,#fcfcfb,6.2,4.5,sim
+claro,ponto de EDL sobre o bairro,#2a78d6,#e9ebe5,3.68,3.0,sim
+claro,ponto de EDL sobre a água,#2a78d6,#d5dfe2,3.26,3.0,sim
+claro,"ovitrampa, 1º quartil, sobre o bairro",#ec9562,#e9ebe5,1.93,3.0,NÃO
+claro,"ovitrampa, 2º quartil",#e0703a,#e9ebe5,2.67,3.0,NÃO
+claro,"ovitrampa, 3º quartil",#c04c1b,#e9ebe5,4.07,3.0,sim
+claro,"ovitrampa, ponto quente",#8a3510,#e9ebe5,6.73,3.0,sim
+claro,contorno de foco do teclado,#2a78d6,#fcfcfb,4.3,3.0,sim
+claro,"contorno de toda ovitrampa, sobre o bairro",#47524c,#e9ebe5,6.78,3.0,sim
+escuro,texto principal,#e8ebe6,#1a1a19,14.48,4.5,sim
+escuro,texto secundário,#b9c0ba,#1a1a19,9.38,4.5,sim
+escuro,legendas e notas,#8d968f,#1a1a19,5.72,4.5,sim
+escuro,notas sobre o fundo,#8d968f,#121614,5.99,4.5,sim
+escuro,número de alerta (pontos quentes),#ec9562,#1a1a19,7.5,4.5,sim
+escuro,texto de destaque azul,#6da7ec,#1a1a19,6.96,4.5,sim
+escuro,ponto de EDL sobre o bairro,#3987e5,#232825,4.12,3.0,sim
+escuro,ponto de EDL sobre a água,#3987e5,#161c1e,4.73,3.0,sim
+escuro,"ovitrampa, 1º quartil, sobre o bairro",#ec9562,#232825,6.45,3.0,sim
+escuro,"ovitrampa, 2º quartil",#e0703a,#232825,4.67,3.0,sim
+escuro,"ovitrampa, 3º quartil",#c04c1b,#232825,3.06,3.0,sim
+escuro,"ovitrampa, ponto quente",#8a3510,#232825,1.85,3.0,NÃO
+escuro,contorno de foco do teclado,#6da7ec,#1a1a19,6.96,3.0,sim
+escuro,"contorno de toda ovitrampa, sobre o bairro",#b9c0ba,#232825,8.07,3.0,sim

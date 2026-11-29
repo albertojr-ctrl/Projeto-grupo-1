@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIRAVEC</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: barra do produto com as abas no topo; cada aba ocupa o resto da tela.
+   Painel, Eficácia e Cadastro rolam por dentro; o Mapa preenche a altura. */
+:root {
+  --bg: #f4f5f2; --panel: #fcfcfb; --ink: #1b2420; --ink-2: #47524c; --muted: #616b65; --line: #dfe2dc; --grid: #e8ebe5;
+  --land: #e9ebe5; --land-line: #c3c8bf; --water: #d5dfe2;
+  --edl: #2a78d6; --edl-ring: #fcfcfb; --cover: #2a78d6;
+  --q1: #ec9562; --q2: #e0703a; --q3: #c04c1b; --q4: #8a3510; --none: #b9bdb5;
+  --warn: #c04c1b; --warn-ink: #8a3510; --good-ink: #1f5fad;
+  --focus: #2a78d6;
+  --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --panel: #1a1a19; --ink: #e8ebe6; --ink-2: #b9c0ba; --muted: #8d968f; --line: #2e3430; --grid: #262b28;
+  --land: #232825; --land-line: #3b423d; --water: #161c1e;
+  --edl: #3987e5; --edl-ring: #1a1a19; --cover: #3987e5; --none: #5b615c; --focus: #6da7ec;
+  --warn: #e0703a; --warn-ink: #ec9562; --good-ink: #6da7ec; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121614; --panel: #1a1a19; --ink: #e8ebe6; --ink-2: #b9c0ba; --muted: #8d968f; --line: #2e3430; --grid: #262b28;
+  --land: #232825; --land-line: #3b423d; --water: #161c1e;
+  --edl: #3987e5; --edl-ring: #1a1a19; --cover: #3987e5; --none: #5b615c; --focus: #6da7ec;
+  --warn: #e0703a; --warn-ink: #ec9562; --good-ink: #6da7ec; color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--f-body); }
+.app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+.ideia { flex-basis: 100%; margin: 0; padding: 8px 0 2px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--ink); max-width: 110ch; }
+.ideia b { font-weight: 650; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.brand b { font-size: 17px; font-weight: 800; letter-spacing: .06em; }
+.brand span { color: var(--muted); font-size: 12px; }
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+nav.tabs a { padding: 7px 12px; border-radius: 6px; color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: 14px; }
+nav.tabs a:hover { background: var(--bg); color: var(--ink); }
+nav.tabs a[aria-current="page"] { background: color-mix(in srgb, var(--edl) 14%, transparent); color: var(--ink); font-weight: 600; }
+.base { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+.view { min-height: 0; overflow-y: auto; }
+.page { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px;
+  padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.page-head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.page-head p { margin: 2px 0 0; color: var(--ink-2); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.card h2 { margin: 0 0 2px; font-size: 15px; font-weight: 600; text-wrap: balance; }
+.card .sub { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.tile .lab { font-size: 12px; color: var(--ink-2); }
+.tile .val { font: 500 28px/1.1 var(--f-data); font-variant-numeric: tabular-nums; }
+.tile .val small { font: 400 13px var(--f-body); color: var(--muted); margin-left: 4px; }
+.tile .note { font-size: 12px; color: var(--muted); }
+.tile.warn .val { color: var(--warn-ink); }
+@media (max-width: 960px) { .grid2 { grid-template-columns: minmax(0, 1fr); } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+
+h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+label { font-size: 13px; font-weight: 500; }
+select, input[type=search] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+input[type=range] { width: 100%; accent-color: var(--edl); }
+.field { display: grid; gap: 4px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+code, .mono { font-family: var(--f-data); font-size: .95em; }
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font: 11px var(--f-body); fill: var(--muted); }
+.chart .lbl { fill: var(--ink); font: 500 12px var(--f-data); }
+.tip { position: fixed; z-index: 2000; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / .15); white-space: nowrap; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.t td.mono { white-space: nowrap; }
+table.t td.n, table.t th.n { text-align: right; font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.chip.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn-ink); }
+.chip.ok { background: color-mix(in srgb, var(--edl) 14%, transparent); color: var(--ink); }
+.chip.off { background: var(--grid); color: var(--muted); }
+a.lnk { color: var(--good-ink); }
+.verdict { border-radius: 8px; padding: 16px; border: 1px solid var(--line); background: var(--panel); display: grid; gap: 6px; }
+.verdict b.v { font-size: 18px; text-wrap: balance; }
+.verdict.inc { border-left: 4px solid var(--warn); }
+.verdict.yes { border-left: 4px solid var(--edl); }
+ol.todo { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+ol.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; counter-reset: etapa; }
+ol.flow li { counter-increment: etapa; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; position: relative; }
+ol.flow li::before { content: counter(etapa); font: 500 11px var(--f-data); color: var(--muted); }
+ol.flow li b { font-size: 13px; }
+ol.flow li span { font-size: 12px; color: var(--ink-2); }
+ol.flow li code { font-size: 11px; color: var(--muted); }
+ol.flow li.out code { color: var(--ink-2); }
+.view:focus { outline: none; } .view:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+ol.flow li.out { border-color: var(--edl); background: color-mix(in srgb, var(--edl) 8%, var(--panel)); }
+@media (max-width: 1100px) { ol.flow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { ol.flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+ul.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+ul.checklist li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+.mark { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; }
+.mark.ok { background: var(--edl); } .mark.bad { background: var(--warn); } .mark.pend { background: var(--muted); }
+.legend-inline { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.legend-inline span { display: inline-flex; align-items: center; gap: 6px; }
+.sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* ----- Mapa (mesmo desenho da página do mapa) ----- */
+.mapview { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; height: 100%; }
+#map { min-height: 0; background: var(--water); }
+aside.side { min-width: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel);
+  display: flex; flex-direction: column; gap: 20px; padding-block: 16px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 820px) {
+  .app { height: auto; } .view { overflow: visible; }
+  .mapview { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #map { height: 62vh; }
+  aside.side { border-left: 0; border-top: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); }
+}
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.kpi b { display: block; font: 500 24px/1.1 var(--f-data); font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--ink-2); font-size: 12px; }
+.kpi.alert b { color: var(--warn-ink); }
+.controls { display: grid; gap: 12px; }
+.row { display: grid; gap: 4px; }
+.radius-val { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.checks label { font-weight: 400; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.legend { display: grid; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.legend .li { display: flex; align-items: center; gap: 8px; }
+.sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.sw.ring { box-shadow: 0 0 0 2px var(--ink); width: 10px; height: 10px; margin: 1px; }
+.sw.area { border-radius: 50%; width: 16px; height: 16px; background: color-mix(in srgb, var(--cover) 16%, transparent); border: 1px solid var(--cover); }
+.ramp { display: grid; grid-template-columns: repeat(5, auto); gap: 2px 10px; align-items: center; font-family: var(--f-data); font-size: 11px; font-variant-numeric: tabular-nums; }
+ol.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+ol.rank button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 2px 8px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+ol.rank button:hover, ol.rank button:focus-visible { background: var(--bg); }
+ol.rank .pos { font: 500 12px/1.6 var(--f-data); color: var(--muted); }
+ol.rank .nm { font-weight: 600; overflow-wrap: anywhere; }
+ol.rank .n { font: 500 15px/1.4 var(--f-data); color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+ol.rank .sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--q3); border-radius: 2px; }
+.empty { color: var(--muted); font-size: 13px; }
+.notes { font-size: 12px; color: var(--muted); display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.notes p { margin: 0; }
+/* Mapa em Vega-Lite */
+#map { position: relative; overflow: hidden; }
+#map-vl { width: 100%; height: 100%; }
+#map-vl .vega-embed { width: 100%; display: block; }
+#map-reset { position: absolute; top: 12px; left: 12px; z-index: 5; font: 600 13px/1 var(--f-body); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+#map-reset:hover { background: var(--bg); } #map-reset:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#vg-tooltip-element.vg-tooltip.custom-theme { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .18); font: 12px/1.45 var(--f-body); padding: 8px 10px; max-width: 320px; }
+#vg-tooltip-element.custom-theme td.key { color: var(--muted); padding-right: 10px; }
+#vg-tooltip-element.custom-theme td.value { font-family: var(--f-data); text-align: left; }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>MIRAVEC</b><span>Ovitrampas e estações disseminadoras · GEVACZ Recife</span></div>
+    <nav class="tabs" aria-label="Telas">
+      <a href="#painel" data-v="painel">Painel</a>
+      <a href="#mapa" data-v="mapa">Mapa de cobertura</a>
+      <a href="#distancia" data-v="distancia">Distância e ovos</a>
+      <a href="#eficacia" data-v="eficacia">Eficácia das EDLs</a>
+      <a href="#cadastro" data-v="cadastro">Cadastro de EDLs</a>
+      <a href="#qualidade" data-v="qualidade">Qualidade dos dados</a>
+    </nav>
+    <span class="base" id="base"></span>
+    <p class="ideia" id="ideia"></p>
+  </header>
+
+  <!-- ================= PAINEL ================= -->
+  <section class="view" id="v-painel" hidden tabindex="0" aria-label="Painel">
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1 id="p-title">Painel</h1>
+          <p id="p-sub"></p>
+        </div>
+        <div class="field"><label for="p-ds">Distrito sanitário</label>
+          <select id="p-ds"><option value="0">Recife inteiro</option></select></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span class="lab">IDO dos últimos 30 dias</span><span class="val" id="p-ido">–</span><span class="note" id="p-ido-n"></span></div>
+        <div class="tile"><span class="lab">IPO dos últimos 30 dias</span><span class="val" id="p-ipo">–</span><span class="note" id="p-ipo-n"></span></div>
+        <div class="tile" id="p-atraso-t"><span class="lab">Coleta → digitação</span><span class="val" id="p-atraso">–</span><span class="note" id="p-atraso-n"></span></div>
+        <div class="tile"><span class="lab">Leituras sem contagem no período</span><span class="val" id="p-exam">–</span><span class="note" id="p-exam-n"></span></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2 id="p-serie-h">IDO por mês</h2>
+          <p class="sub">Ovos por armadilha positiva, por mês da coleta, um traço por ano. Ponto vazado: mês incompleto.</p>
+          <div id="p-serie"></div>
+        </div>
+        <div class="card">
+          <h2 id="p-atraso-h">Atraso entre coleta e digitação</h2>
+          <p class="sub" id="p-atraso-sub"></p>
+          <div id="p-atraso-ds"></div>
+          <div class="legend-inline"><span><i class="sq" style="background:var(--edl)"></i>até um ciclo</span><span><i class="sq" style="background:var(--warn)"></i>mais de um ciclo</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 id="p-ipo-serie-h">IPO por mês</h2>
+        <p class="sub">Percentual de armadilhas positivas, na escala cheia de 0 a 100%. A escala é
+          proposta: o IPO fica colado no teto, e é por isso que o indicador de gestão do projeto
+          é o IDO, não ele.</p>
+        <div id="p-ipo-serie"></div>
+      </div>
+      <div class="card">
+        <h2 id="p-matriz-h">IDO por distrito e mês</h2>
+        <p class="sub">Os oito distritos lado a lado nos últimos doze meses fechados, para comparar
+          sem trocar o seletor. A intensidade acompanha o IDO, e o número está em cada célula: cor
+          sozinha não carrega informação.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="IDO por distrito sanitário e mês"><div id="p-matriz"></div></div>
+      </div>
+      <div class="card">
+        <h2 id="p-bairros-h">Bairros com maior IDO no período</h2>
+        <p class="sub">Bairros com pelo menos 10 armadilhas. Toque no nome para ver no mapa.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Tabela dos bairros com maior IDO"><table class="t" id="p-bairros"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAPA ================= -->
+  <section class="view" id="v-mapa" hidden tabindex="0" aria-label="Mapa de cobertura">
+    <h1 class="sr-only">Mapa de cobertura: ovitrampas e estações disseminadoras</h1>
+    <div class="mapview">
+      <div id="map" role="region" aria-label="Mapa do Recife com ovitrampas e estações disseminadoras. Passe o mouse ou toque num ponto para ver os dados; o ranking ao lado aproxima o mapa no bairro">
+        <div id="map-vl"></div>
+        <button type="button" id="map-reset" hidden>Ver o Recife inteiro</button>
+      </div>
+      <aside class="side">
+        <section aria-labelledby="h-sit">
+          <h2 id="h-sit">Situação <span id="recorte"></span></h2>
+          <div class="kpis">
+            <div class="kpi"><b id="k-cob">–</b><span>das ovitrampas a até <span class="r-txt"></span> de uma EDL</span></div>
+            <div class="kpi alert"><b id="k-pri">–</b><span>pontos quentes sem EDL por perto</span></div>
+            <div class="kpi"><b id="k-ovt">–</b><span>ovitrampas no mapa</span></div>
+            <div class="kpi"><b id="k-edl">–</b><span>locais com EDL ativa</span></div>
+          </div>
+        </section>
+        <section class="controls" aria-labelledby="h-ctl">
+          <h2 id="h-ctl">Ajustes</h2>
+          <div class="row"><label for="ds">Distrito sanitário</label><select id="ds"><option value="0">Recife inteiro</option></select></div>
+          <div class="row">
+            <label for="raio">Alcance de uma EDL: <span class="radius-val" id="raio-val"></span></label>
+            <input type="range" id="raio" min="100" max="800" step="50" value="500">
+            <p class="hint">Padrão: <span class="mono" id="raio-padrao"></span>, o meio da distância média entre estações praticada pela GEVACZ (458 a 769 m). A confirmar. Mova para ver como a cobertura muda.</p>
+          </div>
+          <div class="checks" role="group" aria-label="Camadas">
+            <label><input type="checkbox" id="c-ovt" checked> Ovitrampas</label>
+            <label><input type="checkbox" id="c-edl" checked> EDLs</label>
+            <label><input type="checkbox" id="c-cob" checked> Alcance</label>
+            <label><input type="checkbox" id="c-pri"> Só pontos quentes</label>
+          </div>
+        </section>
+        <section aria-labelledby="h-leg">
+          <h2 id="h-leg">Legenda</h2>
+          <div class="legend">
+            <div class="ramp" id="ramp"></div>
+            <div class="li"><span class="sw ring" style="background:var(--q4)"></span>Ponto quente sem EDL no alcance (prioridade)</div>
+            <div class="li"><span class="sw" style="background:var(--edl);box-shadow:0 0 0 2px var(--edl-ring)"></span>Local com EDL (tamanho pela quantidade)</div>
+            <div class="li"><span class="sw area"></span>Alcance de cada EDL</div>
+            <div class="li"><span class="sw" style="background:var(--q4);box-shadow:0 0 0 2px var(--muted)"></span>Ponto quente em bairro com EDL sem coordenada (cobertura desconhecida)</div>
+            <div class="li"><span class="sw" style="background:var(--none)"></span>Ovitrampa sem ovos ou sem leitura válida</div>
+          </div>
+        </section>
+        <section aria-labelledby="h-rank">
+          <h2 id="h-rank">Onde instalar primeiro</h2>
+          <p class="hint" style="margin-bottom:8px">Bairros ordenados pelo número de pontos quentes fora do alcance de qualquer EDL. Toque para aproximar.</p>
+          <ol class="rank" id="rank"></ol>
+        </section>
+        <section class="notes" aria-label="Fontes e definições">
+          <p><b>IDO</b> = ovos ÷ armadilhas positivas, somados nas coletas do período (sem o fator ×100). <b>Ponto quente</b> = ovitrampa no quartil mais alto do IDO do Recife (≥ <span class="mono" id="corte"></span>).</p>
+          <p id="faltas"></p>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= EFICÁCIA ================= -->
+  <!-- ================= DISTANCIA E OVOS ================= -->
+  <section class="view" id="v-distancia" hidden tabindex="0" aria-label="Distância à EDL e distribuição de ovos">
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1>Distância à EDL e ovos por palheta</h1>
+          <p>Os dois cortes transversais da base inteira: o índice por faixa de distância até a
+            estação mais próxima, e como os ovos se distribuem entre as palhetas positivas.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2 id="d-ipo-h">IPO por faixa de distância</h2>
+          <p class="sub">Escala cheia de 0 a 100%. O IPO não separa faixa nenhuma: por isso ele não
+            serve como indicador de gestão.</p>
+          <div id="d-ipo"></div>
+        </div>
+        <div class="card">
+          <h2 id="d-ido-h">IDO por faixa de distância</h2>
+          <p class="sub">Ovos por armadilha positiva. <b>Cuidado ao ler:</b> a faixa mais distante
+            tem o IDO mais baixo, o que lido de forma ingênua diria que a EDL piora a infestação. O
+            que explica isso é a ordem dos fatos — a estação é instalada onde a infestação já é
+            alta, não o contrário. Corte transversal não responde a efeito; quem responde é a tela
+            Eficácia, que compara cada área com ela mesma antes e depois.</p>
+          <div id="d-ido"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Ovos por palheta positiva</h2>
+        <p class="sub">Distribuição das palhetas positivas por faixa de ovos. A distribuição é
+          assimétrica à direita: metade das palhetas fica abaixo da mediana de ovos, mas a cauda
+          acima de 500 puxa o IDO, que é média, para cima dela. É por isso que mediana e IDO não
+          coincidem.</p>
+        <div id="d-ovos"></div>
+        <p class="sub" id="d-ovos-n"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-eficacia" hidden tabindex="0" aria-label="Eficácia das EDLs">
+    <div class="page">
+      <div class="page-head"><div>
+        <h1>As estações disseminadoras reduziram os ovos?</h1>
+        <p>Variação do IDO perto das EDLs novas, descontada a variação das áreas sem EDL no mesmo período.</p>
+      </div></div>
+      <div class="verdict" id="e-verdict"></div>
+      <div class="tiles">
+        <div class="tile"><span class="lab">Efeito no IDO, raio padrão</span><span class="val" id="e-efeito">–</span><span class="note" id="e-ic"></span></div>
+        <div class="tile"><span class="lab">Datas de instalação analisadas</span><span class="val" id="e-coortes">–</span><span class="note" id="e-janelas"></span></div>
+        <div class="tile"><span class="lab">Armadilhas perto de EDL nova</span><span class="val" id="e-trat">–</span><span class="note">grupo tratado</span></div>
+        <div class="tile"><span class="lab">Armadilhas sem EDL no raio</span><span class="val" id="e-ctrl">–</span><span class="note">grupo de comparação</span></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2 id="e-coortes-h">Efeito por data de instalação</h2>
+          <p class="sub">Barra para a esquerda: o IDO caiu mais perto da EDL do que nas áreas sem EDL.</p>
+          <div id="e-coortes-ch"></div>
+        </div>
+        <div class="card">
+          <h2 id="e-sens-h">O efeito deveria crescer perto da estação</h2>
+          <p class="sub">Efeito e intervalo de 95% para três raios. Se a EDL causa a queda, o raio menor mostra a queda maior.</p>
+          <div id="e-sens-ch"></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>O que falta para responder</h2>
+          <p class="sub">Dados a pedir à GEVACZ.</p>
+          <ol class="todo" id="e-todo"></ol>
+        </div>
+        <div class="card">
+          <h2>Como foi calculado</h2>
+          <p class="sub">Diferença-em-diferenças por data de instalação.</p>
+          <ol class="todo" id="e-metodo"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CADASTRO ================= -->
+  <section class="view" id="v-cadastro" hidden tabindex="0" aria-label="Cadastro de EDLs">
+    <div class="page">
+      <div class="page-head"><div>
+        <h1>Cadastro unificado de EDLs</h1>
+        <p>Uma linha por local, juntando a planilha de totais e os shapefiles de cada distrito.</p>
+      </div></div>
+      <div class="tiles">
+        <div class="tile"><span class="lab">Locais com EDL ativa</span><span class="val" id="c-locais">–</span><span class="note" id="c-edls"></span></div>
+        <div class="tile"><span class="lab">Com coordenada</span><span class="val" id="c-coord">–</span><span class="note" id="c-coord-n"></span></div>
+        <div class="tile warn"><span class="lab">Com data de instalação</span><span class="val" id="c-data">–</span><span class="note" id="c-data-n"></span></div>
+        <div class="tile"><span class="lab">Estações retiradas</span><span class="val" id="c-ret">–</span><span class="note">abaixo do TOTAL nas planilhas</span></div>
+      </div>
+      <div class="card">
+        <div class="filters">
+          <div class="field" style="flex:1 1 220px"><label for="c-busca">Buscar</label><input type="search" id="c-busca" placeholder="Nome, bairro ou código"></div>
+          <div class="field"><label for="c-ds">Distrito</label><select id="c-ds"><option value="0">Todos</option></select></div>
+          <div class="field"><label for="c-filtro">Mostrar</label>
+            <select id="c-filtro">
+              <option value="ativas">Ativas</option>
+              <option value="pend">Ativas com pendência</option>
+              <option value="semdata">Ativas sem data de instalação</option>
+              <option value="semcoord">Ativas sem coordenada</option>
+              <option value="ret">Retiradas</option>
+              <option value="todas">Todas</option>
+            </select></div>
+        </div>
+        <p class="hint" id="c-count" style="margin:10px 0"></p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Tabela do cadastro de EDLs" style="max-height:62vh; overflow-y:auto"><table class="t" id="c-tab"></table></div>
+      </div>
+    </div>
+  </section>
+  <!-- ================= QUALIDADE ================= -->
+  <section class="view" id="v-qualidade" hidden tabindex="0" aria-label="Qualidade dos dados">
+    <div class="page">
+      <div class="page-head"><div>
+        <h1>Como o dado chega até estas telas</h1>
+        <p id="q-origem">Tudo vem das planilhas e shapefiles da GEVACZ. Um comando refaz o caminho inteiro e confere o resultado.</p>
+      </div></div>
+      <ol class="flow" id="q-flow"></ol>
+      <div class="tiles">
+        <div class="tile"><span class="lab">Leituras de ovitrampa lidas</span><span class="val" id="q-leit">–</span><span class="note" id="q-leit-n"></span></div>
+        <div class="tile"><span class="lab">Armadilhas com coordenada</span><span class="val" id="q-geo">–</span><span class="note" id="q-geo-n"></span></div>
+        <div class="tile"><span class="lab">Locais com EDL ativa</span><span class="val" id="q-edl">–</span><span class="note" id="q-edl-n"></span></div>
+        <div class="tile" id="q-ver-t"><span class="lab">Verificações automáticas</span><span class="val" id="q-ver">–</span><span class="note" id="q-conf"></span></div>
+      </div>
+      <div class="card">
+        <h2>O que o tratamento corrigiu</h2>
+        <p class="sub">Problemas encontrados nas planilhas de origem e o efeito de cada correção nesta execução.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Tabela das correções aplicadas"><table class="t" id="q-corr"></table></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2 id="q-ver-h">Verificações desta execução</h2>
+          <p class="sub">Regras que o pipeline confere toda vez que roda. Se uma falhar, o resultado não deve ser usado.</p>
+          <ul class="checklist" id="q-ver-l"></ul>
+        </div>
+        <div class="card">
+          <h2>O que ainda falta na base</h2>
+          <p class="sub">Pendências que só a GEVACZ resolve. As listas completas saem em arquivos do pipeline.</p>
+          <ul class="checklist" id="q-pend"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<!-- Versões travadas (épico "Página web" do backlog): mudar só junto com o README. -->
+<script src="https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"></script>
+<script>
+const D = /*DATA*/null;
+const DSN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n, d = 0) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1, sinal = true) => { if (x == null || isNaN(x)) return "–";
+  if (Math.abs(100 * x) < 0.5 * 10 ** -d) x = 0;  // sem "-0%"
+  return (sinal && x > 0 ? "+" : "") + fmt(100 * x, d) + "%"; };
+const dataBR = (iso) => iso ? iso.split("-").reverse().join("/") : "–";
+const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const mesTxt = (ym) => MES[+ym.slice(5, 7) - 1] + "/" + ym.slice(2, 4);
+for (let i = 1; i <= 8; i++) for (const id of ["p-ds", "ds", "c-ds"]) $(id).insertAdjacentHTML("beforeend", `<option value="${i}">DS ${DSN[i]}</option>`);
+const ORIG = D.geral.origem || { fonte: "planilhas" };
+$("base").textContent = `Coletas de ${dataBR(D.geral.base_coletas[0])} a ${dataBR(D.geral.base_coletas[1])} · ${ORIG.fonte === "neon" ? "lido do Neon" : "lido das planilhas"} em ${dataBR(D.geral.gerado_em)}`;
+
+// ---------- dica flutuante compartilhada pelos gráficos ----------
+const tip = $("tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false;
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.max(8, ev.clientY - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+const hideTip = () => { tip.hidden = true; };
+function bindTips(root) {
+  root.querySelectorAll("[data-tip]").forEach((el) => {
+    el.addEventListener("pointermove", (ev) => showTip(ev, el.dataset.tip));
+    el.addEventListener("pointerleave", hideTip);
+  });
+}
+const niceMax = (v, step) => Math.ceil(v / step) * step;
+
+// =================== PAINEL ===================
+// Um traço por ano, de janeiro a dezembro: o Aedes é sazonal, então o que
+// interessa é comparar com o mesmo mês dos anos anteriores. O ano mais
+// recente fica em destaque; os anteriores, em cinza, com o rótulo na ponta.
+function linhaIDO(serie) {
+  const W = 560, H = 240, m = { l: 40, r: 44, t: 14, b: 26 };
+  const vals = serie.map((s) => s.ido).filter((v) => v != null);
+  if (!vals.length) return `<p class="empty">Sem leituras neste recorte.</p>`;
+  const lo = Math.max(0, Math.floor(Math.min(...vals) * 0.85 / 50) * 50), hi = niceMax(Math.max(...vals) * 1.05, 50);
+  const x = (mes) => m.l + (mes - 1) * (W - m.l - m.r) / 11;
+  const y = (v) => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let g = "";
+  for (let v = lo; v <= hi; v += 50) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const anos = [...new Set(serie.map((s) => s.mes.slice(0, 4)))].sort(), atual = anos[anos.length - 1];
+  const cor = (a) => a === atual ? "var(--edl)" : (anos.indexOf(a) === anos.length - 2 ? "var(--muted)" : "var(--none)");
+  let lines = "", dots = "", labs = [];
+  for (const a of anos) {
+    const S = serie.filter((s) => s.mes.startsWith(a) && s.ido != null), c = cor(a), w = a === atual ? 2.5 : 1.5;
+    for (let i = 1; i < S.length; i++) {
+      const p = S[i - 1], q = S[i], tr = p.parcial || q.parcial;
+      lines += `<line x1="${x(+p.mes.slice(5))}" y1="${y(p.ido)}" x2="${x(+q.mes.slice(5))}" y2="${y(q.ido)}" style="stroke:${c}" stroke-width="${w}"${tr ? ' stroke-dasharray="4 4"' : ""}/>`;
+    }
+    dots += S.map((s) => `<circle cx="${x(+s.mes.slice(5))}" cy="${y(s.ido)}" r="${a === atual ? 4 : 2.5}" style="fill:${s.parcial ? "var(--panel)" : c};stroke:${c}" stroke-width="${a === atual ? 2 : 1.5}"/>`).join("");
+    const u = S[S.length - 1];
+    if (u) labs.push({ a, x: x(+u.mes.slice(5)) + 7, y: y(u.ido) + 4 });
+  }
+  // rótulos de ponta que caem no mesmo lugar são afastados na vertical
+  labs.sort((p, q) => p.x - q.x || p.y - q.y);
+  for (let i = 1; i < labs.length; i++) {
+    const p = labs[i - 1], q = labs[i];
+    if (Math.abs(p.x - q.x) < 30 && q.y - p.y < 13) q.y = p.y + 13;
+  }
+  labs = labs.map((l) => `<text class="lbl" x="${l.x}" y="${l.y}" style="fill:${l.a === atual ? "var(--ink)" : "var(--muted)"};font-weight:${l.a === atual ? 600 : 400}">${l.a}</text>`).join("");
+  const xs = MES.map((nm, i) => `<text x="${x(i + 1)}" y="${H - 6}" text-anchor="middle">${nm}</text>`).join("");
+  const hits = MES.map((nm, i) => { const w = (W - m.l - m.r) / 11, ms = String(i + 1).padStart(2, "0");
+    const linhas = anos.map((a) => serie.find((s) => s.mes === `${a}-${ms}`)).filter((s) => s && s.ido != null)
+      .reverse().map((s) => `${s.mes.slice(0, 4)}: IDO <b>${fmt(s.ido)}</b> · IPO ${fmt(s.ipo, 0)}%${s.parcial ? " (mês incompleto)" : ""}`).join("<br>");
+    return linhas ? `<rect x="${x(i + 1) - w / 2}" y="${m.t}" width="${w}" height="${H - m.t - m.b}" fill="transparent" data-tip="${esc(`<b>${nm}</b><br>${linhas}`)}"/>` : ""; }).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="IDO por mês, um traço por ano">${g}${lines}${dots}${labs}${xs}${hits}</svg>`;
+}
+
+function barrasAtraso(rows, lim) {
+  const W = 420, rowH = 26, m = { l: 56, r: 48, t: 6 }, H = m.t + rows.length * rowH + 22;
+  const max = niceMax(Math.max(lim * 1.4, ...rows.map((r) => r.p75 ?? r.mediana)), 5);
+  const x = (v) => m.l + v / max * (W - m.l - m.r);
+  let s = "";
+  for (let v = 0; v <= max; v += 5) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${v}</text>`;
+  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5, acima = r.mediana > lim;
+    s += `<text x="${m.l - 8}" y="${y0 + 12}" text-anchor="end" style="fill:var(--ink-2)">DS ${DSN[r.ds]}</text>
+      <rect x="${x(r.p25 ?? r.mediana)}" y="${y0 + 3}" width="${Math.max(2, x(r.p75 ?? r.mediana) - x(r.p25 ?? r.mediana))}" height="10" rx="2" style="fill:${acima ? "var(--warn)" : "var(--edl)"};opacity:.35"
+        data-tip="${esc(`<b>DS ${DSN[r.ds]}</b><br>metade das leituras entre ${fmt(r.p25 ?? r.mediana)} e ${fmt(r.p75 ?? r.mediana)} dias<br>mediana ${fmt(r.mediana)} dias · ${fmt(r.leituras)} leituras`)}"/>
+      <line x1="${x(r.mediana)}" x2="${x(r.mediana)}" y1="${y0}" y2="${y0 + 16}" style="stroke:${acima ? "var(--warn)" : "var(--edl)"}" stroke-width="3"/>
+      <text class="lbl" x="${x(r.p75 ?? r.mediana) + 6}" y="${y0 + 12}">${fmt(r.mediana)} d</text>`; });
+  s += `<line x1="${x(lim)}" x2="${x(lim)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--ink-2)" stroke-dasharray="3 3"/>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dias entre coleta e digitação por distrito: caixa do primeiro ao terceiro quartil, traço na mediana">${s}</svg>`;
+}
+
+function renderPainel() {
+  const k = +$("p-ds").value, R = D.painel.recortes[String(k)], P = D.painel, nome = k ? `DS ${DSN[k]}` : "Recife";
+  const [ini, fim] = P.janela;
+  $("p-title").textContent = `Painel · ${nome}`;
+  $("p-sub").textContent = `Coletas de ${dataBR(ini)} a ${dataBR(fim)}, o mesmo período do mapa.`;
+  const K = R.kpi, var30 = K.ido != null && K.ido_anterior ? K.ido / K.ido_anterior - 1 : null;
+  $("p-ido").innerHTML = `${fmt(K.ido)}<small>ovos/arm. positiva</small>`;
+  $("p-ido-n").textContent = var30 == null ? "" : `${var30 < 0 ? "▼" : "▲"} ${pct(Math.abs(var30), 0, false)} em relação aos 30 dias anteriores (${fmt(K.ido_anterior)})`;
+  $("p-ipo").innerHTML = `${fmt(K.ipo, 0)}%`;
+  $("p-ipo-n").textContent = K.ipo >= 95 ? "Quase todas positivas: para comparar áreas, use o IDO" : "armadilhas com ovos";
+  const lim = D.geral.limite_atraso_d, atrasado = K.atraso_mediana > lim;
+  $("p-atraso-t").classList.toggle("warn", atrasado);
+  $("p-atraso").innerHTML = `${fmt(K.atraso_mediana)}<small>dias (mediana)</small>`;
+  $("p-atraso-n").textContent = `${pct(K.atraso_acima_ciclo, 0, false)} das leituras levaram mais de um ciclo (${lim} dias)`;
+  $("p-exam").innerHTML = `${pct(K.leituras_sem_contagem / K.leituras, 0, false)}<small>${fmt(K.leituras_sem_contagem)} de ${fmt(K.leituras)}</small>`;
+  $("p-exam-n").textContent = "casa fechada, recusa ou armadilha extraviada: não entram no IDO";
+
+  const S = R.serie.filter((s) => !s.parcial && s.ido != null), ult = S[S.length - 1], ant = S[S.length - 2];
+  // Título: o último mês completo contra o mesmo mês do ano anterior.
+  const mesmo = ult && R.serie.find((s) => s.mes === `${+ult.mes.slice(0, 4) - 1}${ult.mes.slice(4)}` && s.ido != null);
+  $("p-serie-h").textContent = ult && mesmo
+    ? `Em ${mesTxt(ult.mes)}, o IDO ficou ${pct(Math.abs(ult.ido / mesmo.ido - 1), 0, false)} ${ult.ido >= mesmo.ido ? "acima" : "abaixo"} de ${mesTxt(mesmo.mes)} (${fmt(ult.ido)} contra ${fmt(mesmo.ido)})`
+    : ult && ant ? `O IDO ${ult.ido >= ant.ido ? "subiu" : "caiu"} ${pct(Math.abs(ult.ido / ant.ido - 1), 0, false)} de ${mesTxt(ant.mes)} para ${mesTxt(ult.mes)}` : "IDO por mês";
+  $("p-ipo-serie").innerHTML = linhaIPO(R.serie);
+  const mesesM = (D.painel.recortes["0"].serie || []).filter((s) => !s.parcial && s.ido != null).slice(-12).map((s) => s.mes);
+  $("p-matriz").innerHTML = matrizDistritos(mesesM);
+  let topo = null;
+  for (let k = 1; k <= 8; k++) for (const s of (D.painel.recortes[String(k)] || { serie: [] }).serie)
+    if (!s.parcial && s.ido != null && mesesM.includes(s.mes) && (!topo || s.ido > topo.ido)) topo = { ds: k, mes: s.mes, ido: s.ido };
+  if (topo) $("p-matriz-h").textContent = `O IDO mais alto dos últimos doze meses foi no DS ${DSN[topo.ds]}: ${fmt(topo.ido)} em ${mesTxt(topo.mes)}`;
+  const ipoS = R.serie.filter((s) => !s.parcial && s.ipo != null).map((s) => s.ipo);
+  if (ipoS.length) $("p-ipo-serie-h").textContent =
+    `O IPO fica entre ${fmt(Math.min(...ipoS), 1)}% e ${fmt(Math.max(...ipoS), 1)}% em todos os meses`;
+  $("p-serie").innerHTML = linhaIDO(R.serie);
+
+  const A = P.atraso_ds, piores = A.filter((r) => r.mediana > lim).map((r) => `DS ${DSN[r.ds]}`);
+  $("p-atraso-h").textContent = piores.length ? `${piores.join(", ")} passam de um ciclo entre coleta e digitação` : "Todos os distritos digitam em até um ciclo";
+  $("p-atraso-sub").textContent = `Mediana de dias, por distrito, no período. Tracejado: ${lim} dias (um ciclo).`;
+  $("p-atraso-ds").innerHTML = barrasAtraso(A, lim);
+
+  const B = R.bairros;
+  $("p-bairros-h").textContent = B.length ? `${B[0].bairro} tem o maior IDO ${k ? "do distrito" : "do Recife"} no período` : "Bairros com maior IDO no período";
+  $("p-bairros").innerHTML = B.length ? `<thead><tr><th>Bairro</th><th>Distrito</th><th class="n">IDO</th><th class="n">Armadilhas</th><th class="n">Cobertas por EDL</th><th class="n">Pontos quentes sem EDL</th></tr></thead><tbody>` +
+    B.map((b) => `<tr><td><a class="lnk" href="#mapa" data-bairro="${esc(b.bairro)}">${esc(b.bairro)}</a></td><td>DS ${DSN[b.ds]}</td><td class="n"><b>${fmt(b.ido)}</b></td><td class="n">${fmt(b.armadilhas)}</td><td class="n">${fmt(b.pct_coberta)}%</td><td class="n">${b.quentes_descobertos ? `<span class="chip warn">${b.quentes_descobertos}</span>` : "0"}</td></tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="empty">Sem bairros com armadilhas suficientes neste recorte.</td></tr></tbody>`;
+  bindTips($("v-painel"));
+}
+$("p-ds").addEventListener("change", renderPainel);
+$("p-bairros").addEventListener("click", (ev) => { const a = ev.target.closest("a[data-bairro]"); if (a) zoomBairro = a.dataset.bairro; });
+
+// =================== EFICÁCIA ===================
+function barrasCoortes(rows) {
+  const W = 520, rowH = 28, m = { l: 92, r: 70, t: 6 }, H = m.t + rows.length * rowH + 24;
+  const ext = Math.max(0.1, ...rows.map((r) => Math.abs(r.efeito))); const lim = Math.ceil((ext + 0.08) * 10) / 10;  // folga para o rótulo
+  const x = (v) => m.l + (v + lim) / (2 * lim) * (W - m.l - m.r);
+  let s = "";
+  for (let v = -lim; v <= lim + 1e-9; v += 0.1) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:${Math.abs(v) < 1e-9 ? "var(--ink-2)" : "var(--grid)"}"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${fmt(100 * v, 0)}%</text>`;
+  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5, neg = r.efeito < 0, x0 = x(0), x1 = x(r.efeito);
+    s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${dataBR(r.coorte).slice(0, 6) + r.coorte.slice(2, 4)}</text>
+      <rect x="${Math.min(x0, x1)}" y="${y0}" width="${Math.max(2, Math.abs(x1 - x0))}" height="18" rx="3" style="fill:${neg ? "var(--edl)" : "var(--q2)"}"
+        data-tip="${esc(`<b>Instalação em ${dataBR(r.coorte)}</b><br>${r.tratadas} armadilhas perto: ${pct(r.variacao_tratadas)}<br>áreas sem EDL: ${pct(r.variacao_controle)}<br>efeito no IDO: <b>${pct(r.efeito)}</b>${r.efeito_ipo == null ? "" : `<br>efeito no IPO: ${fmt(r.efeito_ipo, 1)} p.p.`}`)}"/>
+      <text class="lbl" x="${neg ? Math.max(x1, m.l) - 6 : x1 + 6}" y="${y0 + 13}" text-anchor="${neg ? "end" : "start"}" style="font-size:11px">${pct(r.efeito, 0)}</text>
+      <text x="${W - 4}" y="${y0 + 13}" text-anchor="end">${r.tratadas} arm.</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Efeito no IDO por data de instalação">${s}</svg>`;
+}
+function sensibilidade(rows) {
+  const W = 460, rowH = 44, m = { l: 70, r: 20, t: 10 }, H = m.t + rows.length * rowH + 26;
+  const lo = Math.floor(Math.min(...rows.map((r) => r.inf)) * 10) / 10, hi = Math.ceil(Math.max(...rows.map((r) => r.sup)) * 10) / 10;
+  const x = (v) => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  let s = "";
+  for (let v = lo; v <= hi + 1e-9; v += 0.1) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:${Math.abs(v) < 1e-9 ? "var(--ink-2)" : "var(--grid)"}"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${fmt(100 * v, 0)}%</text>`;
+  rows.forEach((r, i) => { const yc = m.t + i * rowH + 18;
+    s += `<text x="${m.l - 10}" y="${yc + 4}" text-anchor="end" style="fill:var(--ink-2)">${r.raio} m</text>
+      <line x1="${x(r.inf)}" x2="${x(r.sup)}" y1="${yc}" y2="${yc}" style="stroke:var(--ink-2)" stroke-width="2"/>
+      <line x1="${x(r.inf)}" x2="${x(r.inf)}" y1="${yc - 5}" y2="${yc + 5}" style="stroke:var(--ink-2)" stroke-width="2"/>
+      <line x1="${x(r.sup)}" x2="${x(r.sup)}" y1="${yc - 5}" y2="${yc + 5}" style="stroke:var(--ink-2)" stroke-width="2"/>
+      <circle cx="${x(r.efeito)}" cy="${yc}" r="6" style="fill:var(--edl);stroke:var(--panel)" stroke-width="2"
+        data-tip="${esc(`<b>Raio de ${r.raio} m</b><br>efeito ${pct(r.efeito)} (de ${pct(r.inf)} a ${pct(r.sup)})<br>${fmt(r.tratadas)} tratadas · ${fmt(r.controle)} de comparação`)}"/>
+      <text class="lbl" x="${x(r.efeito)}" y="${yc - 11}" text-anchor="middle" style="font-size:11px">${pct(r.efeito)}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Efeito e intervalo de 95% por raio">${s}</svg>`;
+}
+// IPO por mes na escala cheia: a linha colada no teto E a mensagem. Com escala
+// automatica o IPO pareceria oscilar muito, quando varia menos de 3 pontos.
+function linhaIPO(serie) {
+  const W = 560, H = 200, m = { l: 40, r: 44, t: 14, b: 26 };
+  const x = (mes) => m.l + (mes - 1) * (W - m.l - m.r) / 11;
+  const y = (v) => m.t + (100 - v) / 100 * (H - m.t - m.b);
+  const anos = [...new Set(serie.map((s) => s.mes.slice(0, 4)))].sort(), atual = anos[anos.length - 1];
+  const cor = (a) => a === atual ? "var(--edl)" : (anos.indexOf(a) === anos.length - 2 ? "var(--muted)" : "var(--none)");
+  let s = "";
+  for (let v = 0; v <= 100; v += 25) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const a of anos) {
+    const S = serie.filter((q) => q.mes.startsWith(a) && q.ipo != null), c = cor(a), w = a === atual ? 2.5 : 1.5;
+    for (let i = 1; i < S.length; i++) {
+      const u = S[i - 1], q = S[i], tr = u.parcial || q.parcial;
+      s += `<line x1="${x(+u.mes.slice(5, 7))}" y1="${y(u.ipo)}" x2="${x(+q.mes.slice(5, 7))}" y2="${y(q.ipo)}" style="stroke:${c}" stroke-width="${w}"${tr ? ' stroke-dasharray="4 3"' : ""}/>`;
+    }
+    const u = S[S.length - 1];
+    if (u) s += `<text x="${x(+u.mes.slice(5, 7)) + 6}" y="${y(u.ipo) + 4}" style="fill:${c};font-size:11px">${a}</text>`;
+  }
+  s += MES.map((nm, i) => `<text x="${x(i + 1)}" y="${H - 6}" text-anchor="middle">${nm}</text>`).join("");
+  s += MES.map((nm, i) => { const w = (W - m.l - m.r) / 11, ms = String(i + 1).padStart(2, "0");
+    const linhas = anos.map((a) => serie.find((q) => q.mes === `${a}-${ms}`)).filter((q) => q && q.ipo != null)
+      .map((q) => `${q.mes.slice(0, 4)}: IPO ${fmt(q.ipo, 1)}%${q.parcial ? " (mês incompleto)" : ""}`).join("<br>");
+    return linhas ? `<rect x="${x(i + 1) - w / 2}" y="${m.t}" width="${w}" height="${H - m.t - m.b}" fill="transparent" data-tip="${esc(`<b>${nm}</b><br>${linhas}`)}"/>` : "";
+  }).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="IPO por mês, um traço por ano, escala de 0 a 100 por cento">${s}</svg>`;
+}
+
+// Barras de um indice por faixa (distancia a EDL). max fixo para o IPO: na
+// escala cheia fica evidente que as quatro faixas sao praticamente iguais.
+function barrasFaixa(rows, campo, max, cor, unidade, casas) {
+  const W = 430, rowH = 32, m = { l: 108, r: 56, t: 6 }, H = m.t + rows.length * rowH + 22;
+  const x = (v) => m.l + v / max * (W - m.l - m.r);
+  let s = "";
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4;
+    s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${fmt(v, 0)}</text>`; }
+  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 7, v = r[campo];
+    s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${esc(r.faixa)}</text>
+      <rect x="${m.l}" y="${y0}" width="${Math.max(2, x(v) - m.l)}" height="18" rx="3" style="fill:${cor}"
+        data-tip="${esc(`<b>${r.faixa}</b><br>${fmt(r.armadilhas)} armadilhas · ${fmt(r.examinadas)} leituras<br>IPO ${fmt(r.ipo, 1)}% · IDO ${fmt(r.ido, 0)}`)}"/>
+      <text class="lbl" x="${x(v) + 6}" y="${y0 + 13}">${fmt(v, casas)}${unidade}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${campo === "ipo" ? "IPO" : "IDO"} por faixa de distância até a EDL mais próxima">${s}</svg>`;
+}
+
+// Distribuicao das palhetas positivas por faixa de ovos.
+function barrasOvos(rows) {
+  const W = 490, rowH = 28, m = { l: 118, r: 72, t: 6 }, H = m.t + rows.length * rowH + 22;
+  const max = Math.max(...rows.map((r) => r.pct));
+  const x = (v) => m.l + v / max * (W - m.l - m.r);
+  const cores = ["var(--q1)", "var(--q1)", "var(--q2)", "var(--q2)", "var(--q3)", "var(--q4)", "var(--q4)"];
+  let s = "";
+  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5;
+    s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${esc(r.faixa)}</text>
+      <rect x="${m.l}" y="${y0}" width="${Math.max(2, x(r.pct) - m.l)}" height="18" rx="3" style="fill:${cores[Math.min(i, 6)]}"
+        data-tip="${esc(`<b>${r.faixa} ovos</b><br>${fmt(r.palhetas)} palhetas · ${pct(r.pct, 1, false)} das positivas`)}"/>
+      <text class="lbl" x="${x(r.pct) + 6}" y="${y0 + 13}">${pct(r.pct, 1, false)}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribuição das palhetas positivas por faixa de ovos">${s}</svg>`;
+}
+
+function renderDistancia() {
+  const A = D.analise, R = A.distancia;
+  const maxIdo = niceMax(Math.max(...R.map((r) => r.ido)) * 1.1, 50);
+  $("d-ipo").innerHTML = barrasFaixa(R, "ipo", 100, "var(--muted)", "%", 1);
+  $("d-ido").innerHTML = barrasFaixa(R, "ido", maxIdo, "var(--q3)", "", 0);
+  const ipos = R.map((r) => r.ipo), idos = R.map((r) => r.ido);
+  $("d-ipo-h").textContent = `O IPO varia ${fmt(Math.max(...ipos) - Math.min(...ipos), 1)} ponto percentual entre a faixa mais perto e a mais longe`;
+  $("d-ido-h").textContent = `O IDO varia ${fmt(Math.max(...idos) - Math.min(...idos), 0)} ovos entre as faixas`;
+  $("d-ovos").innerHTML = barrasOvos(A.ovos.faixas);
+  $("d-ovos-n").textContent = `${fmt(A.ovos.total)} palhetas positivas na base · mediana de ${fmt(A.ovos.mediana)} ovos · ${pct(A.ovos.pct_acima_mil, 1, false)} acima de 1.000 ovos`;
+  bindTips($("v-distancia"));
+}
+
+// IDO por distrito e mes: a matriz da pagina "Distritos e meses" do dashboard.
+// Os dados ja estao no app, um recorte por distrito; aqui so se cruza. Cor E
+// numero na mesma celula, porque informacao so por cor e vedada (epico E8); a
+// rampa e por luminosidade de uma cor so, que sobrevive aos dois temas.
+function matrizDistritos(meses) {
+  // so mes no formato aaaa-mm: uma data invalida que escapasse viraria rotulo
+  // "undefined" no cabecalho em vez de falhar visivelmente
+  meses = (meses || []).filter((m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m));
+  const linhas = [];
+  for (let k = 1; k <= 8; k++) {
+    const R = D.painel.recortes[String(k)];
+    if (!R) continue;
+    const por = {};
+    for (const s of R.serie) if (!s.parcial && s.ido != null) por[s.mes] = s.ido;
+    linhas.push({ ds: k, por });
+  }
+  const vals = [];
+  for (const l of linhas) for (const m of meses) if (l.por[m] != null) vals.push(l.por[m]);
+  if (!vals.length || !meses.length) return "<p class=\"sub\">Sem meses fechados suficientes.</p>";
+  vals.sort((a, b) => a - b);
+  const q = (pp) => vals[Math.min(vals.length - 1, Math.floor(pp * vals.length))];
+  const c1 = q(0.25), c2 = q(0.5), c3 = q(0.75);
+  const faixa = (v) => v == null ? -1 : v < c1 ? 0 : v < c2 ? 1 : v < c3 ? 2 : 3;
+  const TINTA = [15, 32, 48, 65];
+  const th = meses.map((m) => `<th scope="col">${mesTxt(m)}</th>`).join("");
+  const corpo = linhas.map((l) => `<tr><th scope="row">DS ${DSN[l.ds]}</th>` + meses.map((m) => {
+    const v = l.por[m], f = faixa(v);
+    const bg = f < 0 ? "transparent" : `color-mix(in srgb, var(--q3) ${TINTA[f]}%, transparent)`;
+    return `<td style="background:${bg};text-align:center" data-tip="${esc(`<b>DS ${DSN[l.ds]} · ${mesTxt(m)}</b><br>IDO ${fmt(v, 0)}`)}">${v == null ? "–" : fmt(v, 0)}</td>`;
+  }).join("") + "</tr>").join("");
+  return `<table class="t"><caption class="sr-only">IDO por distrito sanitário e mês, últimos doze meses fechados</caption>`
+    + `<thead><tr><th scope="col">Distrito</th>${th}</tr></thead><tbody>${corpo}</tbody></table>`;
+}
+
+function renderEficacia() {
+  const E = D.eficacia, R = E.resumo;
+  const cresce = R.efeito_cresce_perto_da_edl, inc = R.ic95_sup >= 0 && R.ic95_inf <= 0;
+  $("e-verdict").className = "verdict " + (inc || !cresce ? "inc" : "yes");
+  $("e-verdict").innerHTML = inc || !cresce
+    ? `<b class="v">Ainda não há evidência de que as EDLs reduziram o IDO.</b><span>O intervalo de 95% inclui zero${cresce ? "" : ", e o efeito não fica mais forte perto das estações, como ficaria se fosse causado por elas"}. Isso não prova que elas não funcionam: a instalação mais antiga com dados antes e depois é de ${dataBR(D.eficacia.coortes[0]?.coorte || "")}, e cada uma tem só seis semanas de acompanhamento depois da espera.</span>`
+    : `<b class="v">O IDO caiu perto das EDLs novas mais do que nas áreas sem EDL.</b><span>O intervalo de 95% fica abaixo de zero e o efeito cresce perto das estações.</span>`;
+  $("e-efeito").textContent = pct(R.efeito_ido);
+  $("e-ic").textContent = `intervalo de 95%: ${pct(R.ic95_inf)} a ${pct(R.ic95_sup)} · raio de ${R.raio_m} m`;
+  $("e-coortes").textContent = fmt(R.n_coortes);
+  $("e-janelas").textContent = `${R.janela_antes_d} dias antes, ${R.defasagem_d} de espera, ${R.janela_depois_d} depois`;
+  $("e-trat").textContent = fmt(R.armadilhas_tratadas);
+  $("e-ctrl").textContent = fmt(R.armadilhas_controle);
+  $("e-coortes-ch").innerHTML = barrasCoortes(E.coortes);
+  // títulos que enunciam a conclusão, calculados a cada execução
+  const neg = E.coortes.filter((c) => c.efeito < 0).length;
+  $("e-coortes-h").textContent = `O IDO caiu mais perto da EDL em ${neg} das ${E.coortes.length} datas de instalação`;
+  const S = Object.fromEntries(E.sensibilidade.map((r) => [r.raio, r.efeito]));
+  const menor = Math.min(...E.sensibilidade.map((r) => r.raio)), maior = Math.max(...E.sensibilidade.map((r) => r.raio));
+  $("e-sens-h").textContent = `${cresce ? "O efeito cresce" : "O efeito não cresce"} perto da estação: ${pct(S[menor])} a ${menor} m, ${pct(S[maior])} a ${maior} m`;
+  $("e-sens-ch").innerHTML = sensibilidade(E.sensibilidade);
+  const fimBase = dataBR(D.geral.base_coletas[1]);
+  $("e-todo").innerHTML = [
+    `<b>Coletas depois de ${fimBase}.</b> A maioria das estações tem só ${R.janela_depois_d} dias de "depois".`,
+    `<b>A regra da palheta recuperada (REC).</b> A GEVACZ precisa dizer em que ciclo ela conta; hoje ela é contada no ciclo em que aparece na planilha.`,
+    `<b>A data de instalação das EDLs sem data.</b> Hoje ${fmt(E.excluidas_por_edl_sem_data)} armadilhas saem da análise por terem perto uma estação sem data.`,
+  ].map((t) => `<li>${t}</li>`).join("");
+  $("e-metodo").innerHTML = [
+    `<b>Tratadas:</b> armadilhas cuja primeira EDL no raio foi instalada naquela data.`,
+    `<b>Comparação:</b> armadilhas sem nenhuma EDL no raio, no mesmo período.`,
+    `<b>Espera de ${R.defasagem_d} dias:</b> o piriproxifeno impede o mosquito adulto de nascer, então a queda de ovos só aparece uma geração depois.`,
+    `<b>Efeito:</b> variação do IDO das tratadas dividida pela variação das áreas sem EDL, o que desconta a época do ano. Intervalo por reamostragem de armadilhas.`,
+  ].map((t) => `<li>${t}</li>`).join("");
+  bindTips($("v-eficacia"));
+}
+
+// =================== CADASTRO ===================
+const CAD = D.cadastro;
+function renderCadastro() {
+  const at = CAD.filter((r) => r.status === "ativa");
+  $("c-locais").textContent = fmt(at.length);
+  $("c-edls").textContent = `${fmt(at.reduce((s, r) => s + r.qt, 0))} EDLs no total`;
+  const comCoord = at.filter((r) => r.coordenada !== "sem coordenada");
+  $("c-coord").textContent = pct(comCoord.length / at.length, 0, false);
+  $("c-coord-n").textContent = `${fmt(at.filter((r) => r.coordenada === "shapefile").length)} recuperadas pelo shapefile · ${fmt(at.length - comCoord.length)} sem coordenada`;
+  const comData = at.filter((r) => r.instalacao);
+  $("c-data").textContent = pct(comData.length / at.length, 0, false);
+  $("c-data-n").textContent = `${fmt(at.length - comData.length)} locais sem data: é o que mais limita a análise de eficácia`;
+  $("c-ret").textContent = fmt(CAD.length - at.length);
+  filtrarCadastro();
+}
+function filtrarCadastro() {
+  const q = $("c-busca").value.trim().toLowerCase(), ds = +$("c-ds").value, f = $("c-filtro").value;
+  const semData = (r) => !r.instalacao, semCoord = (r) => r.coordenada === "sem coordenada";
+  const rows = CAD.filter((r) => {
+    if (ds && r.ds !== ds) return false;
+    const at = r.status === "ativa";
+    if (f === "ativas" && !at) return false;
+    if (f === "pend" && !(at && (semData(r) || semCoord(r)))) return false;
+    if (f === "semdata" && !(at && semData(r))) return false;
+    if (f === "semcoord" && !(at && semCoord(r))) return false;
+    if (f === "ret" && at) return false;
+    return !q || [r.id, r.nome, r.bairro].some((v) => String(v ?? "").toLowerCase().includes(q));
+  });
+  $("c-count").textContent = `${fmt(rows.length)} locais`;
+  const inst = (r) => !r.instalacao ? `<span class="chip warn">sem data</span>` : (r.precisao === "mes" ? r.instalacao.slice(5, 7) + "/" + r.instalacao.slice(0, 4) + " (só o mês)" : dataBR(r.instalacao)) + (String(r.precisao).startsWith("suspeita") ? ` <span class="chip warn">data suspeita</span>` : "");
+  const coord = (r) => r.coordenada === "sem coordenada" ? `<span class="chip warn">sem coordenada</span>` : r.coordenada === "shapefile" ? `<span class="chip ok">do shapefile</span>` : "da planilha";
+  $("c-tab").innerHTML = `<thead><tr><th>Código</th><th>Distrito</th><th>Local</th><th>Bairro</th><th class="n">EDLs</th><th>Instalação</th><th>Coordenada</th><th>Situação</th></tr></thead><tbody>` +
+    (rows.length ? rows.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>DS ${DSN[r.ds]}</td><td>${esc(r.nome || "Sem nome")}${r.categoria ? `<div class="hint">${esc(r.categoria)}</div>` : ""}</td><td>${esc(r.bairro || "–")}</td><td class="n">${fmt(r.qt)}</td><td>${inst(r)}</td><td>${coord(r)}</td><td>${r.status === "ativa" ? "ativa" : `<span class="chip off">retirada</span>`}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="empty">Nenhum local com esses filtros.</td></tr>`) + "</tbody>";
+}
+["c-busca", "c-ds", "c-filtro"].forEach((id) => $(id).addEventListener("input", filtrarCadastro));
+
+// =================== QUALIDADE ===================
+function renderQualidade() {
+  const Q = D.qualidade, L0 = Q.leituras, J = Q.juncao, E = Q.espacial;
+  $("q-origem").textContent = ORIG.fonte === "neon"
+    ? `Leituras e coordenadas lidas do banco Neon (tabelas monitoramento e cadastro, gravadas pelo ETL-GEVACZ) em ${dataBR(ORIG.extraido_em.slice(0, 10))} às ${ORIG.extraido_em.slice(11, 16)}; cadastro de EDL e shapefiles das planilhas da GEVACZ. Um comando refaz o caminho inteiro e confere o resultado.`
+    : "Tudo vem das planilhas e shapefiles da GEVACZ. Um comando refaz o caminho inteiro e confere o resultado.";
+  $("q-flow").innerHTML = [
+    ORIG.fonte === "neon"
+      ? ["Extração", "lê leituras e coordenadas do banco Neon, gravadas pelo ETL-GEVACZ", "R/00_neon.R"]
+      : ["Ingestão", "lê planilhas de 2024 a 2026 e shapefiles da GEVACZ", "R/01_ingestao.R"],
+    ["Padronização", "chaves, coordenadas, datas e estações retiradas", "R/utils.R"],
+    ["Índices", "IDO, IPO e atraso de digitação", "R/02_indices.R"],
+    ["Cobertura", "distância de cada armadilha à EDL", "R/03_cobertura.R"],
+    ["Verificação", "regras de qualidade a cada execução", "R/04_diagnostico.R"],
+    ["Mapa e eficácia", "onde instalar e se funcionou", "R/05 e R/06"],
+    ["App", "estas telas, com os dados embutidos", "R/07_app.R"],
+    ["Carga", "banco SQLite, auditoria, log e SHA-256 das fontes", "R/08_carga.R"],
+  ].map(([t, d, c], i) => `<li${i === 6 ? ' class="out"' : ""}><b>${t}</b><span>${d}</span><code>${c}</code></li>`).join("");
+  $("q-leit").textContent = fmt(L0.linhas);
+  const HI = Q.historico, anosL = Object.keys(HI.por_ano);
+  $("q-leit-n").textContent = `${fmt(L0.armadilhas)} armadilhas, ${anosL[0]} a ${anosL[anosL.length - 1]} (${anosL.map((a) => `${a}: ${fmt(HI.por_ano[a])}`).join(" · ")})`;
+  $("q-geo").textContent = pct(E.armadilhas_geo / L0.armadilhas, 0, false);
+  $("q-geo-n").textContent = `${fmt(E.armadilhas_geo)} de ${fmt(L0.armadilhas)}; ${fmt(Q.mapa.armadilhas)} com leitura no período do mapa`;
+  $("q-edl").textContent = fmt(E.edl_locais);
+  $("q-edl-n").textContent = `${fmt(E.edls)} EDLs, juntando planilha e shapefiles`;
+  const V = Q.verificacoes, ok = V.filter((v) => v.resultado === "passou").length;
+  $("q-ver").textContent = `${ok} de ${V.length}`;
+  $("q-ver-t").classList.toggle("warn", ok < V.length);
+  const C = Q.conferencia;
+  const T = Q.testes;
+  $("q-conf").textContent = (C ? `${C.iguais} de ${C.metricas} métricas iguais numa versão independente em Python (${dataBR(C.data)})` : "conferência com Python: rode tests/comparar_py_r.R") +
+    (T ? `; ${T.testes - T.falhas} de ${T.testes} testes unitários passaram (${dataBR(T.data)})` : "; testes: rode tests/rodar_testes.R");
+  const NC = Q.neon;
+  if (NC) $("q-conf").textContent += `; Neon × planilhas: ${fmt(NC.leituras_iguais)} de ${fmt(NC.leituras)} leituras e ${fmt(NC.coord_neon)} de ${fmt(NC.coord_planilha)} coordenadas iguais (${dataBR(NC.data)})`;
+  const linhas = [
+    ["Código da armadilha grafado de jeitos diferentes (\"REC 1001\", \"REC1001\")", "chave normalizada antes de cruzar leituras e coordenadas", `${fmt(J.ganho)} armadilhas a mais com coordenada (${fmt(J.sem_normalizar)} → ${fmt(J.normalizada)})`],
+    ["Coordenadas digitadas em sete formatos, às vezes com latitude e longitude trocadas", "um conversor único, que decide a ordem pelo valor", `${fmt(E.armadilhas_geo)} armadilhas no Recife`],
+    ["Seções do cadastro de EDL sem a coluna de número", "linha lida pelo conteúdo, não pela numeração", "157 EDLs que antes se perdiam"],
+    ["Local de EDL sem coordenada na planilha", "busca do mesmo local no shapefile do distrito", `${fmt(E.edl_shapefile)} locais recuperados`],
+    ["Data de instalação escrita em texto livre", "leitura de data, \"Instalada em 16/05/2026\" e \"ABRIL 2026\"", `${fmt(E.edl_com_data)} locais com data`],
+    ["Estações retiradas listadas abaixo do total", "separadas das ativas", `${fmt(E.edl_retiradas)} locais fora da cobertura`],
+    ["Ano digitado adiantado nas planilhas de 2024 e 2025 (coletas de dez/2024 gravadas como dez/2025)", "ano conferido pela ordem dos ciclos quinzenais; dia e mês nunca mudam", `${fmt(HI.datas_corrigidas)} datas corrigidas, ${fmt(HI.datas_descartadas)} descartadas`],
+    ["Código da armadilha com barra no DS II (\"ROS/2001\")", "barra removida antes de cruzar com 2026", `${fmt(HI.ds2_barra)} leituras recuperadas`],
+    ["Data do Excel ou código da armadilha digitado na coluna de ovos (\"45533 ovos\", EM4012 com 4.012)", "contagem acima de 10.000 ou igual ao número do código vira vazia", `${fmt(HI.contagens_descartadas)} contagens descartadas`],
+    ["Mesma armadilha e ciclo em duas abas", "fica a leitura que tem contagem de ovos", `${fmt(HI.duplicadas)} leituras repetidas removidas`],
+    ["Armadilhas com coordenada fora do município, algumas no mar", "separadas do mapa e listadas como pendência", `${fmt(Q.mapa.fora_do_recife)} armadilhas`],
+  ];
+  $("q-corr").innerHTML = `<thead><tr><th>Problema na origem</th><th>Tratamento</th><th>Efeito</th></tr></thead><tbody>` +
+    linhas.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b>${esc(r[2])}</b></td></tr>`).join("") + "</tbody>";
+  $("q-ver-h").textContent = ok === V.length ? `As ${V.length} verificações passaram` : `${V.length - ok} verificação falhou: revise antes de usar`;
+  $("q-ver-l").innerHTML = V.map((v) => `<li><span class="mark ${v.resultado === "passou" ? "ok" : "bad"}" aria-label="${v.resultado}">${v.resultado === "passou" ? "✓" : "!"}</span><span>${esc(v.verificacao.charAt(0).toUpperCase() + v.verificacao.slice(1))}</span></li>`).join("");
+  const semData = CAD.filter((r) => r.status === "ativa" && !r.instalacao).length;
+  const pend = [
+    `<b>${fmt(E.armadilhas_sem_coord)}</b> armadilhas sem coordenada válida no georreferenciamento`,
+    `<b>${fmt(semData)}</b> locais de EDL sem data de instalação (DS VI e DS VIII são os mais incompletos)`,
+    `<b>${fmt(E.edl_sem_coord)}</b> locais de EDL sem coordenada nem par no shapefile`,
+    `<b>${fmt(L0.linhas - L0.com_contagem)}</b> leituras sem contagem de ovos (fechada, recusa, extravio)`,
+    `<b>Raio de alcance da EDL</b>: 500 m é uma premissa a confirmar`,
+  ];
+  $("q-pend").innerHTML = pend.map((t) => `<li><span class="mark pend" aria-hidden="true">·</span><span>${t}</span></li>`).join("");
+}
+
+// =================== MAPA (mesma lógica da página do mapa) ===================
+const M = D.mapa;
+const dist = (a, b, c, d) => { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))); };
+const OVT = M.ovt.map((r) => ({ lat: r[0], lon: r[1], id: r[2], ds: r[3], bairro: r[4], ido: r[5], ipo: r[6], ex: r[7], pos: r[8], ovos: r[9], oculta: !!r[10] }));
+const EDL = M.edl.map((r) => ({ lat: r[0], lon: r[1], id: r[2], ds: r[3], cat: r[4], nome: r[5], bairro: r[7], qt: r[8], inst: r[9], prec: r[10] }));
+for (const o of OVT) { let best = Infinity, who = null; for (const e of EDL) { const d = dist(o.lat, o.lon, e.lat, e.lon); if (d < best) { best = d; who = e; } } o.d = best; o.near = who; }
+const idos = OVT.map((o) => o.ido).filter((v) => v != null).sort((a, b) => a - b);
+const qt = (p) => { const i = p * (idos.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return idos[lo] + (idos[hi] - idos[lo]) * (i - lo); };
+const Q = [qt(.25), qt(.5), qt(.75)];
+const classe = (v) => v == null ? 0 : v < Q[0] ? 1 : v < Q[1] ? 2 : v < Q[2] ? 3 : 4;
+const fora = (o, raio) => o.d > raio;
+const prioridade = (o, raio) => classe(o.ido) === 4 && fora(o, raio) && !o.oculta;
+$("raio").value = M.meta.raio_m; $("raio-padrao").textContent = `${M.meta.raio_m} m`;
+$("corte").textContent = fmt(Q[2], 1);
+$("faltas").textContent = `Ficam fora do mapa ${fmt(M.meta.ovt_sem_coord)} ovitrampas sem coordenada, ${fmt(M.meta.ovt_fora_do_recife)} com coordenada fora do Recife e ${fmt(M.meta.edl_sem_coord)} locais de EDL sem coordenada.`;
+const rampLabels = [`< ${fmt(Q[0])}`, `${fmt(Q[0])}–${fmt(Q[1])}`, `${fmt(Q[1])}–${fmt(Q[2])}`, `≥ ${fmt(Q[2])}`];
+$("ramp").innerHTML = `<span style="font-family:var(--f-body);color:var(--ink-2)">IDO</span>` +
+  [1, 2, 3, 4].map((c) => `<span style="display:flex;gap:4px;align-items:center"><span class="sw" style="background:var(--q${c})"></span>${rampLabels[c - 1]}</span>`).join("");
+
+// =================== mapa (Vega-Lite) ===================
+// Especificação Vega-Lite montada a cada ajuste e desenhada pelo vega-embed.
+// Camadas: bairros (geoshape), alcance de cada EDL (polígono de 48 lados com o
+// raio em metros), ovitrampas e EDLs (pontos). As cores vêm das variáveis de CSS,
+// então o tema claro e o escuro funcionam igual. A especificação de cada desenho
+// fica em window.__specMapa, para o teste de validação contra o schema.
+let map = null, zoomBairro = null, zoomAtual = null, vista = null;
+const css = () => { const s = getComputedStyle(document.documentElement); return (k) => s.getPropertyValue(k).trim(); };
+const mstate = () => ({ ds: +$("ds").value, raio: +$("raio").value, ovt: $("c-ovt").checked, edl: $("c-edl").checked, cob: $("c-cob").checked, pri: $("c-pri").checked });
+const CLASSE_TXT = ["sem leitura válida", "1º quartil", "2º quartil", "3º quartil", "4º quartil (ponto quente)"];
+function circulo(lat, lon, raio, n = 48) {
+  const dLat = raio / 111320, dLon = raio / (111320 * Math.cos(lat * Math.PI / 180)), anel = [];
+  for (let i = 0; i <= n; i++) { const t = -2 * Math.PI * i / n; anel.push([lon + dLon * Math.cos(t), lat + dLat * Math.sin(t)]); }
+  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [anel] } };
+}
+function situacao(o, raio) {
+  const k = classe(o.ido), cob = o.d <= raio;
+  if (prioridade(o, raio)) return "Prioridade: ponto quente sem EDL no alcance";
+  if (k === 4 && !cob && o.oculta) return "Cobertura desconhecida: há EDL sem coordenada no bairro";
+  return cob ? "Dentro do alcance de uma EDL" : "Fora do alcance";
+}
+function specMapa(s, c, ovts, foco) {
+  const linhas = [...ovts].sort((a, b) => classe(a.ido) - classe(b.ido))
+    .filter((o) => !s.pri || prioridade(o, s.raio))
+    .map((o) => {
+      const k = classe(o.ido), pri = prioridade(o, s.raio), desc = k === 4 && fora(o, s.raio) && o.oculta;
+      return { lon: o.lon, lat: o.lat, id: o.id, bairro: o.bairro, ds: "DS " + (DSN[o.ds] || "?"),
+        ido: o.ido == null ? "não calculável" : fmt(o.ido, 1), ovos: fmt(o.ovos), base: `${fmt(o.pos)} / ${fmt(o.ex)}`,
+        dist: `${fmt(Math.round(o.d))} m (${o.near?.nome || "sem nome"})`, classe: CLASSE_TXT[k], situacao: situacao(o, s.raio),
+        // contorno ink-2 em toda ovitrampa: as faixas claras do IDO (tema claro) e o ponto
+        // quente (tema escuro) não têm 3:1 contra o bairro; o contorno tem (docs/acessibilidade.md)
+        cor: k ? c(`--q${k}`) : c("--none"), borda: pri ? c("--ink") : desc ? c("--muted") : c("--ink-2"),
+        espessura: pri || desc ? 2 : 0.7, tam: pri ? 110 : desc ? 80 : 50 };
+    });
+  const edls = EDL.map((e) => ({ lon: e.lon, lat: e.lat, nome: e.nome || "Sem nome", bairro: e.bairro || "",
+    ds: "DS " + DSN[e.ds], qt: e.qt, inst: e.inst ? (e.prec === "mes" ? e.inst.slice(5, 7) + "/" + e.inst.slice(0, 4) : dataBR(e.inst)) : "sem data",
+    cod: e.id, tam: Math.PI * Math.min(10, 4 + Math.sqrt(e.qt) * 1.4) ** 2 }));
+  const camadas = [{
+    data: { values: M.bairros.features }, mark: { type: "geoshape", fill: c("--land"), stroke: c("--land-line"), strokeWidth: 0.8, clip: true, aria: false },
+    encoding: { tooltip: [{ field: "properties.bairro", type: "nominal", title: "Bairro" }] }
+  }];
+  if (s.cob) camadas.push({
+    data: { values: EDL.map((e) => circulo(e.lat, e.lon, s.raio)) },
+    mark: { type: "geoshape", fill: c("--cover"), fillOpacity: 0.12, stroke: c("--cover"), strokeOpacity: 0.5, strokeWidth: 0.6, clip: true, aria: false }
+  });
+  if (s.ovt) camadas.push({
+    data: { values: linhas }, mark: { type: "circle", opacity: 1, clip: true, description: "Ovitrampas coloridas pelo IDO" },
+    encoding: {
+      longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
+      fill: { field: "cor", type: "nominal", scale: null }, stroke: { field: "borda", type: "nominal", scale: null },
+      strokeWidth: { field: "espessura", type: "quantitative", scale: null }, size: { field: "tam", type: "quantitative", scale: null },
+      tooltip: [{ field: "id", title: "Ovitrampa" }, { field: "bairro", title: "Bairro" }, { field: "ds", title: "Distrito" },
+        { field: "ido", title: "IDO" }, { field: "classe", title: "Faixa do IDO" }, { field: "ovos", title: "Ovos" },
+        { field: "base", title: "Positivas / examinadas" }, { field: "dist", title: "EDL mais próxima" }, { field: "situacao", title: "Situação" }]
+    }
+  });
+  if (s.edl) camadas.push({
+    data: { values: edls }, mark: { type: "circle", fill: c("--edl"), stroke: c("--edl-ring"), strokeWidth: 2, opacity: 1, clip: true, description: "Locais com EDL" },
+    encoding: {
+      longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
+      size: { field: "tam", type: "quantitative", scale: null },
+      tooltip: [{ field: "nome", title: "Local com EDL" }, { field: "bairro", title: "Bairro" }, { field: "ds", title: "Distrito" },
+        { field: "qt", title: "EDLs no local" }, { field: "inst", title: "Instalação" }, { field: "cod", title: "Código" }]
+    }
+  });
+  const alvo = foco.length ? foco : OVT.map((o) => [o.lon, o.lat]);
+  return {
+    $schema: "https://vega.github.io/schema/vega-lite/v5.json",
+    description: "Mapa do Recife: bairros, alcance de cada EDL, ovitrampas coloridas pelo IDO e locais com EDL.",
+    width: "container", height: Math.max(320, $("map").clientHeight - 4), autosize: { type: "fit", contains: "padding" },
+    background: c("--water"), config: { view: { stroke: null }, font: c("--f-body") || "sans-serif" },
+    projection: { type: "mercator", fit: { type: "Feature", properties: {}, geometry: { type: "MultiPoint", coordinates: alvo } } },
+    layer: camadas
+  };
+}
+function desenharMapa(refit) {
+  const s = mstate(), c = css();
+  const inDs = (x) => !s.ds || x.ds === s.ds;
+  const ovts = OVT.filter(inDs), edls = EDL.filter(inDs);
+  if (refit) zoomAtual = null;
+  const focoPts = zoomAtual ? OVT.filter((o) => o.bairro === zoomAtual) : ovts.concat(s.ds ? edls : []);
+  const spec = specMapa(s, c, ovts, focoPts.map((o) => [o.lon, o.lat]));
+  window.__specMapa = spec;
+  $("map-reset").hidden = !zoomAtual;
+  vegaEmbed("#map-vl", spec, { actions: false, renderer: "svg", tooltip: { theme: "custom" } })
+    .then((r) => { if (vista) vista.finalize(); vista = r.view; })
+    .catch((e) => { $("map-vl").innerHTML = `<p class="empty" style="padding:16px">Erro ao desenhar o mapa: ${esc(e.message)}</p>`; });
+  atualizarPainelMapa(s, ovts, edls);
+}
+function atualizarPainelMapa(s, ovts, edls) {
+  const pri = ovts.filter((o) => prioridade(o, s.raio));
+  $("k-cob").textContent = ovts.length ? fmt(100 * ovts.filter((o) => o.d <= s.raio).length / ovts.length) + "%" : "–";
+  $("k-pri").textContent = fmt(pri.length); $("k-ovt").textContent = fmt(ovts.length); $("k-edl").textContent = fmt(edls.length);
+  $("recorte").textContent = s.ds ? `· DS ${DSN[s.ds]}` : "· Recife";
+  document.querySelectorAll(".r-txt").forEach((n) => n.textContent = `${s.raio} m`);
+  $("raio-val").textContent = `${s.raio} m`;
+  const B = {};
+  for (const o of ovts) { const b = B[o.bairro] ||= { bairro: o.bairro, ds: o.ds, n: 0, pri: 0, cob: 0, ovos: 0, pos: 0 };
+    b.n++; b.ovos += o.ovos; b.pos += o.pos; if (o.d <= s.raio) b.cob++; if (prioridade(o, s.raio)) b.pri++; }
+  const rk = Object.values(B).filter((b) => b.pri > 0).sort((a, b) => b.pri - a.pri || b.ovos / b.pos - a.ovos / a.pos).slice(0, 10);
+  const max = rk[0]?.pri || 1;
+  $("rank").innerHTML = rk.length ? rk.map((b, i) => `<li><button type="button" data-b="${esc(b.bairro)}">
+      <span class="pos">${i + 1}</span><span class="nm">${esc(b.bairro)}</span><span class="n">${b.pri}</span>
+      <span class="bar" aria-hidden="true"><i style="width:${(100 * b.pri / max).toFixed(0)}%"></i></span>
+      <span class="sub">DS ${DSN[b.ds]} · IDO ${fmt(b.ovos / b.pos, 1)} · ${fmt(100 * b.cob / b.n)}% coberto · ${b.n} ovitrampas</span></button></li>`).join("")
+    : `<li class="empty">Nenhum ponto quente fora do alcance neste recorte.</li>`;
+}
+function renderMapa(refit) { desenharMapa(refit); }
+function irParaBairro(b) { zoomAtual = b; desenharMapa(false); }
+function iniciarMapa() {
+  if (map) { desenharMapa(false); return; }
+  if (!window.vegaEmbed) { $("map-vl").innerHTML = `<p class="empty" style="padding:16px">O mapa precisa de internet para carregar a biblioteca Vega-Lite.</p>`; return; }
+  map = true;
+  desenharMapa(true);
+  $("ds").addEventListener("change", () => desenharMapa(true));
+  let t = null;
+  $("raio").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => desenharMapa(false), 120); });
+  ["c-ovt", "c-edl", "c-cob", "c-pri"].forEach((id) => $(id).addEventListener("change", () => desenharMapa(false)));
+  $("rank").addEventListener("click", (ev) => { const b = ev.target.closest("button")?.dataset.b; if (b) irParaBairro(b); });
+  $("map-reset").addEventListener("click", () => { zoomAtual = null; desenharMapa(false); });
+  const redraw = () => desenharMapa(false);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  let rt = null; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(redraw, 200); });
+}
+
+// =================== navegação ===================
+const VIEWS = ["painel", "mapa", "distancia", "eficacia", "cadastro", "qualidade"];
+function mostrar() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "painel";
+  for (const n of VIEWS) $("v-" + n).hidden = n !== v;
+  document.querySelectorAll("nav.tabs a").forEach((a) => {
+    if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  hideTip();
+  if (v === "mapa") { requestAnimationFrame(() => { iniciarMapa(); if (map && zoomBairro) { irParaBairro(zoomBairro); zoomBairro = null; } }); }
+}
+// Ideia central do produto em uma frase, montada só com números deste arquivo
+// (épico "Página web" do backlog: frase no topo, verificável contra os dados).
+function renderIdeia() {
+  const R = D.eficacia.resumo, raio = M.meta.raio_m, B = {};
+  for (const o of OVT) if (prioridade(o, raio)) B[o.bairro] = (B[o.bairro] || 0) + 1;
+  const top = Object.entries(B).sort((a, b) => b[1] - a[1])[0];
+  const efeito = R.ic95_sup < 0 && R.efeito_cresce_perto_da_edl
+    ? `as EDLs instaladas reduziram o IDO em ${pct(-R.efeito_ido, 0, false)}`
+    : `os dados ainda não mostram que as EDLs reduziram os ovos (efeito de ${pct(R.efeito_ido, 1)}, intervalo de ${pct(R.ic95_inf, 0)} a ${pct(R.ic95_sup, 0)})`;
+  $("ideia").innerHTML = `<b>Em uma frase:</b> ${fmt(M.meta.pct_ovt_coberta)}% das ovitrampas já têm uma EDL a até ${raio} m, mas ${efeito}; ` +
+    `os ${fmt(M.meta.pontos_prioridade)} pontos quentes sem EDL por perto${top ? `, com ${esc(top[0].toLowerCase().replace(/(^|\s)(\S)/g, (m, e, l) => e + l.toUpperCase()))} à frente (${top[1]})` : ""}, mostram onde instalar primeiro.`;
+}
+renderPainel(); renderDistancia(); renderEficacia(); renderCadastro(); renderQualidade(); renderIdeia();
+addEventListener("hashchange", mostrar); mostrar();
+</script>

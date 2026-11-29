@@ -1,0 +1,412 @@
+// medidas-no-modelo.dax --------------------------------------------------
+// GERADO por bi/gerar_pbip.py -- nao edite a mao.
+// Medidas base: bi/medidas.dax. Medidas das paginas: MEDIDAS_EXTRAS, no
+// gerador. Esta e a uniao das duas, na ordem do modelo: 77 medidas.
+
+// Leituras recebidas no filtro ativo (uma por armadilha e ciclo).
+Leituras =
+COUNTROWS ( fato_leituras )
+
+// Leituras com contagem de ovos no filtro ativo. Denominador do IPO.
+Examinadas =
+SUM ( fato_leituras[examinada] )
+
+// Examinadas com pelo menos 1 ovo no filtro ativo. Numerador do IPO e denominador do IDO.
+Positivas =
+SUM ( fato_leituras[positiva] )
+
+// Ovos contados nas palhetas positivas do filtro ativo. Numerador do IDO.
+Ovos =
+SUM ( fato_leituras[ovos_positiva] )
+
+// Leituras sem contagem (fechado, extraviada, recusado...) no filtro ativo.
+Leituras sem contagem =
+[Leituras] - [Examinadas]
+
+// IPO = positivas ÷ examinadas × 100, ambos somados no filtro ativo. Em relação a: total de armadilhas EXAMINADAS do recorte.
+IPO =
+DIVIDE ( [Positivas], [Examinadas] ) * 100
+
+// IDO = ovos ÷ positivas, ambos somados no filtro ativo. Em relação a: total de armadilhas POSITIVAS do recorte. Sem o fator ×100.
+IDO =
+DIVIDE ( [Ovos], [Positivas] )
+
+// Parte das leituras recebidas que tem contagem. Em relação a: total de LEITURAS do recorte.
+% Leituras com contagem =
+DIVIDE ( [Examinadas], [Leituras] )
+
+// IDO do mesmo período um ano antes. Em relação a: positivas do mesmo recorte deslocado 12 meses. A expressão que vale no modelo é a do gerador (IDO_ANO_ANTERIOR em bi/gerar_pbip.py): esta aqui compara 2025 inteiro com um 2026 ainda no meio.
+IDO ano anterior =
+VAR ult = [Última coleta]
+VAR datas = FILTER ( VALUES ( dim_calendario[data] ), dim_calendario[data] <= ult )
+RETURN
+    CALCULATE ( [IDO], SAMEPERIODLASTYEAR ( datas ) )
+
+// Variação do IDO contra o mesmo período do ano anterior, em %. Em relação a: IDO do ano anterior. É a comparação certa para dado sazonal.
+Variação IDO vs ano anterior =
+DIVIDE ( [IDO] - [IDO ano anterior], [IDO ano anterior] )
+
+// IDO acumulado no ano até a data do filtro: soma dos ovos ÷ soma das positivas desde 01/01. Em relação a: positivas acumuladas no ano.
+IDO acumulado no ano =
+DIVIDE (
+    CALCULATE ( [Ovos], DATESYTD ( dim_calendario[data] ) ),
+    CALCULATE ( [Positivas], DATESYTD ( dim_calendario[data] ) )
+)
+
+// IDO do mês anterior ao do filtro. Em relação a: positivas do mês anterior.
+IDO mês anterior =
+CALCULATE ( [IDO], DATEADD ( dim_calendario[data], -1, MONTH ) )
+
+// Armadilhas distintas com leitura no filtro ativo.
+Armadilhas =
+DISTINCTCOUNT ( fato_leituras[id_ovt] )
+
+// Armadilhas com leitura no filtro e EDL ativa a até 500 m.
+Armadilhas cobertas =
+CALCULATE ( [Armadilhas], dim_armadilha[cobertura] = "coberta" )
+
+// Em relação a: armadilhas COM COORDENADA do recorte (as sem coordenada não entram no denominador, porque não dá para medir distância).
+% Armadilhas cobertas =
+DIVIDE (
+    [Armadilhas cobertas],
+    CALCULATE ( [Armadilhas], dim_armadilha[cobertura] <> "sem coordenada" )
+)
+
+// EDLs instaladas (soma de QUANT. DE EDL REAL) nos locais ativos do filtro.
+EDLs ativas =
+CALCULATE ( SUM ( dim_edl[qt_edl] ), dim_edl[status] = "ativa" )
+
+// EDLs com data de instalação até o fim do período do filtro. Usa a relação INATIVA dim_calendario[data] -> dim_edl[data_instalacao]. Em relação a: locais ativos com data conhecida (204 de 379).
+EDLs instaladas até a data =
+VAR UltimoDia = MAX ( dim_calendario[data] )
+RETURN
+CALCULATE (
+    SUM ( dim_edl[qt_edl] ),
+    dim_edl[status] = "ativa",
+    dim_calendario[data] <= UltimoDia,
+    ALL ( dim_calendario ),
+    USERELATIONSHIP ( dim_calendario[data], dim_edl[data_instalacao] )
+)
+
+// Mediana de dias entre coleta e digitação (só 2026 tem data de digitação).
+Atraso mediano (dias) =
+MEDIANX (
+    FILTER ( fato_leituras, NOT ISBLANK ( fato_leituras[dias_ate_digitacao] )
+        && fato_leituras[dias_ate_digitacao] >= 0 ),
+    fato_leituras[dias_ate_digitacao]
+)
+
+// Em relação a: leituras COM data de digitação do recorte.
+% Digitadas depois de um ciclo =
+DIVIDE (
+    COUNTROWS ( FILTER ( fato_leituras, fato_leituras[dias_ate_digitacao] > 15 ) ),
+    COUNTROWS ( FILTER ( fato_leituras, NOT ISBLANK ( fato_leituras[dias_ate_digitacao] )
+        && fato_leituras[dias_ate_digitacao] >= 0 ) )
+)
+
+Título página IDO =
+VAR v = [Variação IDO vs ano anterior]
+RETURN
+    IF (
+        ISBLANK ( v ),
+        "IDO no período: " & FORMAT ( [IDO], "#,0" ),
+        "O IDO está " & FORMAT ( ABS ( v ), "0%" )
+            & IF ( v >= 0, " acima", " abaixo" )
+            & " do mesmo período do ano anterior (" & FORMAT ( [IDO], "#,0" ) & " contra "
+            & FORMAT ( [IDO ano anterior], "#,0" ) & ")"
+    )
+
+Título página cobertura =
+FORMAT ( [% Armadilhas cobertas], "0%" )
+    & " das armadilhas têm EDL a até 500 m"
+
+Título página atraso =
+"Metade das leituras leva " & FORMAT ( [Atraso mediano (dias)], "0" )
+    & " dias ou mais da coleta à digitação"
+
+// Última data de coleta da base, ignorando qualquer filtro.
+Última coleta =
+CALCULATE ( MAX ( fato_leituras[data_coleta] ), REMOVEFILTERS () )
+
+// IDO só dos meses já fechados: o mês da última coleta (julho de 2026, até 15/07) fica em branco, como no relatório Quarto. Em relação a: positivas do mês.
+IDO mês completo =
+VAR ult = [Última coleta]
+RETURN IF ( MAX ( dim_calendario[data] ) <= EOMONTH ( ult, -1 ), [IDO] )
+
+// Queda e alta separadas, para pintar a variação em azul (queda, bom) e laranja (alta, ruim) no lugar do verde e vermelho do IBCS.
+Queda do IDO =
+VAR v = [Variação IDO vs ano anterior]
+RETURN IF ( v < 0, v )
+
+Alta do IDO =
+VAR v = [Variação IDO vs ano anterior]
+RETURN IF ( v >= 0, v )
+
+// Meses com leitura examinada no filtro ativo.
+Meses com leitura =
+COUNTROWS ( FILTER ( VALUES ( dim_calendario[ano_mes] ), [Examinadas] > 0 ) )
+
+// Menor e maior IPO mensal do recorte. Em relação a: examinadas de cada mês.
+IPO mínimo mensal =
+MINX ( FILTER ( VALUES ( dim_calendario[ano_mes] ), [Examinadas] > 0 ), [IPO] )
+
+IPO máximo mensal =
+MAXX ( FILTER ( VALUES ( dim_calendario[ano_mes] ), [Examinadas] > 0 ), [IPO] )
+
+Título página IPO =
+"Em " & [Meses com leitura] & " meses, o IPO da cidade ficou sempre entre "
+    & FORMAT ( [IPO mínimo mensal], "0.0" ) & "% e " & FORMAT ( [IPO máximo mensal], "0.0" )
+    & "%: perto do teto, ele não tem para onde cair"
+
+IDO 1º semestre =
+CALCULATE ( [IDO], dim_calendario[semestre] = "1º semestre" )
+
+IDO 2º semestre =
+CALCULATE ( [IDO], dim_calendario[semestre] = "2º semestre" )
+
+// Compara os semestres só nos anos que já têm dezembro (ano fechado).
+Título página sazonalidade =
+VAR fechados =
+    FILTER ( VALUES ( dim_calendario[ano] ), CALCULATE ( [Leituras], dim_calendario[mes] = 12 ) > 0 )
+VAR n = COUNTROWS ( fechados )
+VAR acima = COUNTROWS ( FILTER ( fechados, [IDO 1º semestre] > [IDO 2º semestre] ) )
+RETURN
+    IF (
+        n > 0 && acima = n,
+        "Em " & CONCATENATEX ( fechados, dim_calendario[ano], " e ", dim_calendario[ano] )
+            & ", o IDO do primeiro semestre ficou acima do segundo",
+        "O IDO muda ao longo do ano, mas o semestre mais alto não é o mesmo em todo ano"
+    )
+
+Título página distritos =
+VAR t =
+    ADDCOLUMNS (
+        CROSSJOIN ( VALUES ( dim_distrito[distrito] ), VALUES ( dim_calendario[mes_abrev] ) ),
+        "@ido", [IDO]
+    )
+VAR topo = TOPN ( 1, FILTER ( t, NOT ISBLANK ( [@ido] ) ), [@ido], DESC )
+RETURN
+    MAXX ( topo, dim_distrito[distrito] ) & " teve o IDO mais alto de " & MAX ( dim_calendario[ano] )
+        & ": " & FORMAT ( MAXX ( topo, [@ido] ), "#,0" ) & " em " & MAXX ( topo, dim_calendario[mes_abrev] )
+
+// Em relação a: total de palhetas positivas do recorte, somadas todas as faixas.
+% das palhetas positivas =
+DIVIDE (
+    [Positivas],
+    CALCULATE ( [Positivas], REMOVEFILTERS ( fato_leituras[faixa_ovos], fato_leituras[faixa_ovos_ordem] ) )
+)
+
+Ovos na palheta positiva (mediana) =
+MEDIANX ( FILTER ( fato_leituras, fato_leituras[positiva] = 1 ), fato_leituras[n_ovos] )
+
+// Em relação a: total de palhetas positivas do recorte.
+% palhetas com mais de 1.000 ovos =
+DIVIDE ( CALCULATE ( [Positivas], fato_leituras[n_ovos] > 1000 ), [Positivas] )
+
+Título página ovos =
+"Metade das palhetas positivas tem até " & FORMAT ( [Ovos na palheta positiva (mediana)], "#,0" )
+    & " ovos; só " & FORMAT ( [% palhetas com mais de 1.000 ovos], "0.0%" ) & " passam de 1.000"
+
+// Posição de cada ponto no gráfico de dispersão que faz as vezes de mapa (não depende do Bing nem do Azure Maps).
+Longitude =
+AVERAGE ( pontos_mapa[lon] )
+
+Latitude =
+AVERAGE ( pontos_mapa[lat] )
+
+// Mesmo critério do app (R/05_mapa.R): ponto quente (quartil mais alto do IDO nos últimos 90 dias) fora do alcance de toda EDL. Já calculado pelo pipeline.
+Pontos quentes sem EDL =
+CALCULATE ( COUNTROWS ( pontos_mapa ), pontos_mapa[prioridade] = "sim" ) + 0
+
+IDO do ponto =
+AVERAGE ( pontos_mapa[ido] )
+
+// Bairros com pelo menos 10 armadilhas no recorte; o quintil mais alto do IDO.
+Título página mapa =
+VAR b =
+    FILTER (
+        ADDCOLUMNS ( VALUES ( dim_armadilha[bairro] ), "@ido", [IDO], "@n", [Armadilhas] ),
+        [@n] >= 10 && NOT ISBLANK ( [@ido] )
+    )
+VAR corte = PERCENTILEX.INC ( b, [@ido], 0.8 )
+VAR topo = FILTER ( b, [@ido] >= corte )
+VAR distritos =
+    CALCULATE ( DISTINCTCOUNT ( dim_armadilha[ds] ), TREATAS ( SELECTCOLUMNS ( topo, "b", dim_armadilha[bairro] ), dim_armadilha[bairro] ) )
+RETURN
+    "Os " & COUNTROWS ( topo ) & " bairros de IDO mais alto estão em " & distritos
+        & " dos 8 distritos: não há uma região que concentre a infestação"
+
+Título página prioridade =
+FORMAT ( [Pontos quentes sem EDL], "#,0" )
+    & " pontos quentes sem EDL por perto nos últimos 90 dias: é onde instalar primeiro"
+
+// IDO só dos bairros com pelo menos 10 armadilhas no recorte, como no relatório.
+IDO do bairro (10+ armadilhas) =
+IF ( [Armadilhas] >= 10, [IDO] )
+
+Título página bairros =
+VAR b =
+    FILTER (
+        ADDCOLUMNS ( VALUES ( dim_armadilha[bairro] ),
+            "@ido", [IDO], "@n", [Armadilhas], "@c", [% Armadilhas cobertas] ),
+        [@n] >= 10 && NOT ISBLANK ( [@ido] )
+    )
+VAR med = MEDIANX ( b, [@ido] )
+VAR excecao = COUNTROWS ( FILTER ( b, [@ido] > med && [@c] < 0.5 ) )
+VAR n = COUNTROWS ( b )
+RETURN
+    IF (
+        excecao * 4 < n,
+        "Infestação e cobertura por EDL não andam juntas: só " & excecao & " dos " & n
+            & " bairros têm IDO acima da mediana e menos da metade das armadilhas cobertas",
+        excecao & " dos " & n & " bairros têm IDO acima da mediana e menos da metade das armadilhas cobertas"
+    )
+
+IDO até 250 m =
+CALCULATE ( [IDO], dim_armadilha[faixa_distancia_ordem] = 1 )
+
+IDO a mais de 1 km =
+CALCULATE ( [IDO], dim_armadilha[faixa_distancia_ordem] = 4 )
+
+Título página distância =
+VAR perto = [IDO até 250 m]
+VAR longe = [IDO a mais de 1 km]
+RETURN
+    IF (
+        perto >= longe,
+        "Perto da EDL o IDO não é menor: " & FORMAT ( perto, "#,0" ) & " até 250 m contra "
+            & FORMAT ( longe, "#,0" ) & " a mais de 1 km",
+        "Perto da EDL o IDO é menor: " & FORMAT ( perto, "#,0" ) & " até 250 m contra "
+            & FORMAT ( longe, "#,0" ) & " a mais de 1 km"
+    )
+
+Coortes =
+COUNTROWS ( eficacia_coortes )
+
+// Efeito de uma coorte. A guarda HASONEVALUE devolve vazio na linha de total: somar o efeito de 18 coortes nao significa nada.
+Efeito na coorte =
+IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ido] ) )
+
+Efeito na coorte (queda) =
+VAR e = [Efeito na coorte]
+RETURN IF ( e < 0, e )
+
+Efeito na coorte (alta) =
+VAR e = [Efeito na coorte]
+RETURN IF ( e >= 0, e )
+
+// Tabela ja agregada em R: a medida so repassa a linha do raio filtrado. Sem a guarda, a linha de total somaria os tres raios e daria um numero sem sentido.
+Efeito no raio =
+IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[efeito_ido] ) )
+
+IC 95% inferior =
+IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_inf] ) )
+
+IC 95% superior =
+IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_sup] ) )
+
+Título página eficácia =
+VAR caiu = COUNTROWS ( FILTER ( eficacia_coortes, eficacia_coortes[efeito_ido] < 0 ) )
+VAR e500 = CALCULATE ( [Efeito no raio], eficacia_sensibilidade[raio_m] = 500 )
+VAR inf = CALCULATE ( [IC 95% inferior], eficacia_sensibilidade[raio_m] = 500 )
+VAR sup = CALCULATE ( [IC 95% superior], eficacia_sensibilidade[raio_m] = 500 )
+RETURN
+    "O IDO caiu mais perto da EDL em " & caiu & " das " & [Coortes]
+        & " datas de instalação, mas o efeito a 500 m ("
+        & FORMAT ( e500, "+0.0%;-0.0%" ) & ") "
+        & IF ( inf < 0 && sup > 0, "ainda inclui o zero", "não inclui o zero" )
+
+// Quartis de dias entre coleta e digitação. Em relação a: leituras COM data de digitação do recorte (só 2026 tem).
+Atraso P25 (dias) =
+PERCENTILEX.INC (
+    FILTER ( fato_leituras, NOT ISBLANK ( fato_leituras[dias_ate_digitacao] )
+        && fato_leituras[dias_ate_digitacao] >= 0 ),
+    fato_leituras[dias_ate_digitacao], 0.25
+)
+
+Atraso P75 (dias) =
+PERCENTILEX.INC (
+    FILTER ( fato_leituras, NOT ISBLANK ( fato_leituras[dias_ate_digitacao] )
+        && fato_leituras[dias_ate_digitacao] >= 0 ),
+    fato_leituras[dias_ate_digitacao], 0.75
+)
+
+// Os três segmentos empilhados desenham a caixa do boxplot (o Power BI não tem boxplot nativo): base invisível até o P25, depois P25 a mediana e mediana a P75.
+Caixa: até o P25 =
+[Atraso P25 (dias)]
+
+Caixa: P25 à mediana =
+[Atraso mediano (dias)] - [Atraso P25 (dias)]
+
+Caixa: mediana ao P75 =
+[Atraso P75 (dias)] - [Atraso mediano (dias)]
+
+Título página atraso por distrito =
+VAR com_dado = FILTER ( VALUES ( dim_distrito[distrito] ), NOT ISBLANK ( [Atraso mediano (dias)] ) )
+VAR acima = COUNTROWS ( FILTER ( com_dado, [Atraso mediano (dias)] > 15 ) )
+RETURN
+    "Em " & acima & " dos " & COUNTROWS ( com_dado )
+        & " distritos, a digitação leva mais de um ciclo (mediana acima de 15 dias)"
+
+// A AVD declarou a pergunta como "a positividade das ovitrampas cai no entorno das EDLs?". Positividade e IPO. O projeto adotou o IDO porque o IPO satura entre 97% e 99,5%, mas as duas ficam lado a lado de proposito: o IPO nao se mover enquanto o IDO se move E o argumento de por que o indicador foi trocado. Em pontos percentuais, nao em razao.
+Efeito na coorte (IPO, p.p.) =
+IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ipo_pp] ) )
+
+// Em relacao a: as coortes do recorte. Mede o teto do IPO, nao o efeito da EDL.
+Título página IPO perto da EDL =
+VAR quietas = COUNTROWS ( FILTER ( eficacia_coortes, ABS ( eficacia_coortes[efeito_ipo_pp] ) < 1 ) )
+VAR mediana = MEDIANX ( eficacia_coortes, eficacia_coortes[efeito_ipo_pp] )
+RETURN
+    "Em " & quietas & " das " & [Coortes] & " coortes a positividade se move menos de 1 ponto "
+        & "percentual (mediana " & FORMAT ( mediana, "+0.0;-0.0" ) & " p.p.)"
+
+// Locais de EDL ativos no filtro. Em relacao a: locais do recorte.
+Locais de EDL =
+CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa" ) + 0
+
+// Local ativo cuja coordenada nao foi encontrada nem na planilha nem no shapefile: existe no territorio, mas nao entra em nenhum cruzamento espacial.
+Locais sem coordenada =
+CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
+    dim_edl[coordenada] = "sem coordenada" ) + 0
+
+// Sem data de instalacao a estacao nao entra na medida de eficacia: nao da para saber quando o antes termina e o depois comeca.
+Locais sem data de instalação =
+CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
+    ISBLANK ( dim_edl[data_instalacao] ) ) + 0
+
+// Coordenada recuperada do shapefile, nao lida da planilha (DECISOES item 14).
+Locais com coordenada do shapefile =
+CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
+    dim_edl[coordenada] = "shapefile" ) + 0
+
+Locais com EDL retirada =
+CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] <> "ativa" ) + 0
+
+// Em relacao a: locais de EDL ativos do recorte.
+% Locais com coordenada =
+DIVIDE ( [Locais de EDL] - [Locais sem coordenada], [Locais de EDL] )
+
+% Locais com data de instalação =
+DIVIDE ( [Locais de EDL] - [Locais sem data de instalação], [Locais de EDL] )
+
+Título página cadastro =
+"Dos " & [Locais de EDL] & " locais de EDL ativos, " & [Locais sem data de instalação]
+    & " não têm data de instalação e " & [Locais sem coordenada] & " não têm coordenada"
+
+Número do diagnóstico =
+IF ( HASONEVALUE ( diag_itens[ordem] ), SUM ( diag_itens[valor] ) )
+
+Verificações =
+COUNTROWS ( diag_verificacoes ) + 0
+
+Verificações que passaram =
+CALCULATE ( COUNTROWS ( diag_verificacoes ), diag_verificacoes[resultado] = "passou" ) + 0
+
+Título página qualidade =
+VAR total = [Verificações]
+VAR ok = [Verificações que passaram]
+RETURN
+    IF ( ok = total,
+        "As " & total & " verificações automáticas desta execução passaram",
+        total - ok & " de " & total & " verificações falharam: confira a causa antes de "
+            & "publicar estes números" )

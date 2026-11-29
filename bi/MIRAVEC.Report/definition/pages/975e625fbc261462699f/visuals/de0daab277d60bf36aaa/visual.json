@@ -1,0 +1,136 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.5.0/schema.json",
+  "name": "de0daab277d60bf36aaa",
+  "position": {
+    "x": 24,
+    "y": 624,
+    "z": 8000,
+    "height": 88,
+    "width": 1232,
+    "tabOrder": 8000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Tarefa analítica: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Localizar um registro individual e ver o que falta nele",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Marca e canal: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Tabela; posição em linha e coluna. É o único visual do relatório em que o registro individual importa: para resolver a pendência o gestor precisa do nome do ponto",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Interação e o que ela acrescenta: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Distrito: cada DS mantém o seu próprio arquivo de EDL, e a pendência se resolve distrito por distrito, com quem mantém aquele arquivo",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

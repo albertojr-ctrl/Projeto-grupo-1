@@ -1,0 +1,116 @@
+/// Uma linha por ovitrampa: bairro, distrito, coordenada, cobertura e faixa de distância à EDL.
+table dim_armadilha
+	lineageTag: cf581918-8179-5867-aac1-891d8e59e12a
+
+	column id_ovt
+		dataType: string
+		lineageTag: 206ebba4-64ef-5875-841f-2e256bb5aea7
+		summarizeBy: none
+		sourceColumn: id_ovt
+
+		annotation SummarizationSetBy = User
+
+	column ds
+		dataType: string
+		isHidden
+		lineageTag: 5df5a628-e4a2-57c2-adc5-ce2f73191660
+		summarizeBy: none
+		sourceColumn: ds
+
+		annotation SummarizationSetBy = User
+
+	column bairro
+		dataType: string
+		lineageTag: e68235b9-daf8-5204-b66d-27ebb6342386
+		summarizeBy: none
+		sourceColumn: bairro
+
+		annotation SummarizationSetBy = User
+
+	column lat
+		dataType: double
+		isHidden
+		dataCategory: Latitude
+		lineageTag: bbdd742a-0114-5c72-976f-3b9fec3d7c3d
+		summarizeBy: none
+		sourceColumn: lat
+
+		annotation SummarizationSetBy = User
+
+	column lon
+		dataType: double
+		isHidden
+		dataCategory: Longitude
+		lineageTag: 2519f13c-eaca-54bb-ae92-28e0072e5378
+		summarizeBy: none
+		sourceColumn: lon
+
+		annotation SummarizationSetBy = User
+
+	column dist_edl_m
+		dataType: double
+		lineageTag: e5f79095-f69f-547f-8760-ea5045ad1aaf
+		summarizeBy: none
+		sourceColumn: dist_edl_m
+
+		annotation SummarizationSetBy = User
+
+	column cobertura
+		dataType: string
+		lineageTag: 6da9080f-91c5-59de-915f-3187ec1e7565
+		summarizeBy: none
+		sourceColumn: cobertura
+
+		annotation SummarizationSetBy = User
+
+	column edls_no_raio
+		dataType: int64
+		formatString: 0
+		lineageTag: fb1ec06a-bc86-5e35-9ecb-52efb2aa77c0
+		summarizeBy: none
+		sourceColumn: edls_no_raio
+
+		annotation SummarizationSetBy = User
+
+	column no_recife
+		dataType: string
+		lineageTag: 867eeb13-a26d-5630-b18a-034cc5a017da
+		summarizeBy: none
+		sourceColumn: no_recife
+
+		annotation SummarizationSetBy = User
+
+	column faixa_distancia_ordem
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 57d38c30-ea5a-5198-b4ab-c3b0c4fb59c9
+		summarizeBy: none
+		sourceColumn: faixa_distancia_ordem
+
+		annotation SummarizationSetBy = User
+
+	column faixa_distancia
+		dataType: string
+		lineageTag: f20f04c3-2153-54ff-a09b-0e2c192135d9
+		summarizeBy: none
+		sourceColumn: faixa_distancia
+		sortByColumn: faixa_distancia_ordem
+
+		annotation SummarizationSetBy = User
+
+	partition dim_armadilha = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "\dim_armadilha.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Colunas = Table.SelectColumns(Cabecalho, {"id_ovt", "ds", "bairro", "lat", "lon", "dist_edl_m", "cobertura", "edls_no_raio", "no_recife", "faixa_distancia_ordem", "faixa_distancia"}),
+				    // celula vazia do CSV vira nulo antes da troca de tipo
+				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
+				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"id_ovt", type text}, {"ds", type text}, {"bairro", type text}, {"lat", type number}, {"lon", type number}, {"dist_edl_m", type number}, {"cobertura", type text}, {"edls_no_raio", Int64.Type}, {"no_recife", type text}, {"faixa_distancia_ordem", Int64.Type}, {"faixa_distancia", type text}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table

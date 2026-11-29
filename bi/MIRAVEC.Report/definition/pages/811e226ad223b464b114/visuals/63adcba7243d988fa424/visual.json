@@ -1,0 +1,136 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.5.0/schema.json",
+  "name": "63adcba7243d988fa424",
+  "position": {
+    "x": 24,
+    "y": 624,
+    "z": 6000,
+    "height": 88,
+    "width": 1232,
+    "tabOrder": 6000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Tarefa analítica: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Conferir valores de controle da própria execução",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Marca e canal: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Tabela; posição em linha e coluna. Número isolado, sem comparação visual: aqui o valor exato importa mais do que a magnitude relativa",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Interação e o que ela acrescenta: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Nenhuma de propósito: estes números descrevem a base inteira e não respondem a filtro de distrito ou de período — é por isso que as tabelas diag_* entram no modelo sem relação",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

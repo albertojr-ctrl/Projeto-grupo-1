@@ -1,0 +1,136 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.5.0/schema.json",
+  "name": "74f266a58a9c0495d555",
+  "position": {
+    "x": 24,
+    "y": 624,
+    "z": 7000,
+    "height": 88,
+    "width": 1232,
+    "tabOrder": 7000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Tarefa analítica: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Localizar concentrações e lacunas no espaço; ranquear bairros",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Marca e canal: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Ponto; posição geográfica, luminosidade de uma rampa laranja para o IDO e azul (matiz oposta) para a EDL. Ranking em barra: comprimento",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Interação e o que ela acrescenta: ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontSize": "9pt",
+                      "color": "#1B2420"
+                    }
+                  },
+                  {
+                    "value": "Clicar num bairro do ranking destaca os seus pontos no mapa: passa de \"qual bairro\" para \"onde dentro do bairro\". Dica de ferramenta mostra o código da armadilha",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#47524C"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

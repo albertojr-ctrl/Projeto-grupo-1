@@ -1,0 +1,133 @@
+/// Uma linha por armadilha e ciclo com data de coleta (grão da base tidy).
+table fato_leituras
+	lineageTag: 61a6de2a-9b5f-5845-a516-eab03a5968ee
+
+	column id_ovt
+		dataType: string
+		isHidden
+		lineageTag: f2cd0f48-d24a-5e9d-8d47-c539eaea22af
+		summarizeBy: none
+		sourceColumn: id_ovt
+
+		annotation SummarizationSetBy = User
+
+	column data_coleta
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		isHidden
+		lineageTag: 9e292a1c-7a2d-52a1-b1a8-9b6dc5afea18
+		summarizeBy: none
+		sourceColumn: data_coleta
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column ano
+		dataType: int64
+		formatString: 0
+		lineageTag: 8c900f63-741a-58d4-8a78-a8cec4a7d0db
+		summarizeBy: none
+		sourceColumn: ano
+
+		annotation SummarizationSetBy = User
+
+	column ciclo
+		dataType: int64
+		formatString: 0
+		lineageTag: 18d48f48-57be-5a0a-9d12-d892a3adb93e
+		summarizeBy: none
+		sourceColumn: ciclo
+
+		annotation SummarizationSetBy = User
+
+	column ds
+		dataType: string
+		isHidden
+		lineageTag: 016a4d93-d97b-589e-9fca-c0316eddcf41
+		summarizeBy: none
+		sourceColumn: ds
+
+		annotation SummarizationSetBy = User
+
+	column n_ovos
+		dataType: double
+		isHidden
+		lineageTag: 82eae242-b3fd-5ac4-902d-634c53cab26a
+		summarizeBy: none
+		sourceColumn: n_ovos
+
+		annotation SummarizationSetBy = User
+
+	column examinada
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: ef2e4b8e-f743-5a41-a895-09b9a141816a
+		summarizeBy: none
+		sourceColumn: examinada
+
+		annotation SummarizationSetBy = User
+
+	column positiva
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: 73c23efe-9134-5a13-bd29-1b2e668e9f1c
+		summarizeBy: none
+		sourceColumn: positiva
+
+		annotation SummarizationSetBy = User
+
+	column ovos_positiva
+		dataType: double
+		isHidden
+		lineageTag: 423373fa-e8d2-54d7-9459-a2bcf7acb2b3
+		summarizeBy: none
+		sourceColumn: ovos_positiva
+
+		annotation SummarizationSetBy = User
+
+	column dias_ate_digitacao
+		dataType: double
+		isHidden
+		lineageTag: fa45541e-c308-501b-8171-b9c0069077e4
+		summarizeBy: none
+		sourceColumn: dias_ate_digitacao
+
+		annotation SummarizationSetBy = User
+
+	column faixa_ovos_ordem
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: e555e29e-2a1d-5410-867b-b57466af1166
+		summarizeBy: none
+		sourceColumn: faixa_ovos_ordem
+
+		annotation SummarizationSetBy = User
+
+	column faixa_ovos
+		dataType: string
+		lineageTag: e3ba352c-7339-583d-aaab-4f4e892dc55d
+		summarizeBy: none
+		sourceColumn: faixa_ovos
+		sortByColumn: faixa_ovos_ordem
+
+		annotation SummarizationSetBy = User
+
+	partition fato_leituras = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "\fato_leituras.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Colunas = Table.SelectColumns(Cabecalho, {"id_ovt", "data_coleta", "ano", "ciclo", "ds", "n_ovos", "examinada", "positiva", "ovos_positiva", "dias_ate_digitacao", "faixa_ovos_ordem", "faixa_ovos"}),
+				    // celula vazia do CSV vira nulo antes da troca de tipo
+				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
+				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"id_ovt", type text}, {"data_coleta", type date}, {"ano", Int64.Type}, {"ciclo", Int64.Type}, {"ds", type text}, {"n_ovos", type number}, {"examinada", Int64.Type}, {"positiva", Int64.Type}, {"ovos_positiva", type number}, {"dias_ate_digitacao", type number}, {"faixa_ovos_ordem", Int64.Type}, {"faixa_ovos", type text}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table
