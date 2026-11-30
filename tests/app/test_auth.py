@@ -84,6 +84,7 @@ def test_paginas_por_perfil():
     assert not auth.pode_ver(gerente, "usuarios") and not auth.pode_ver(agente, "usuarios")
     assert not auth.pode_ver(agente, "instalar") and auth.pode_ver(agente, "area")
     assert not auth.pode_ver(gestor, "area")
+    assert all(auth.pode_ver(u, "assistente") for u in (gestor, gerente, agente))
 
 
 def test_recorte_dos_dados():

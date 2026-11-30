@@ -10,7 +10,8 @@ duas perguntas: **onde instalar as próximas estações disseminadoras de larvic
 
 | Peça | O que é | Como abrir |
 |---|---|---|
-| **App com login** (o produto) | Cada pessoa da GEVACZ entra com e-mail e senha e vê só o seu trabalho: o **gestor** vê o Recife e administra os usuários; o **gerente de distrito**, o seu DS; o **agente de campo**, as armadilhas dos seus bairros. Mapa, mapa de calor, onde instalar, contexto (casos e chuva) e pendências | `abrir_app.bat` ou `streamlit run app/miravec_app.py` |
+| **App com login + Assistente IA** (o produto) | Cada pessoa da GEVACZ entra com e-mail e senha e vê só o seu trabalho: o **gestor** vê o Recife e administra os usuários; o **gerente de distrito**, o seu DS; o **agente de campo**, as armadilhas dos seus bairros. Inclui Mapa, mapa de calor, onde instalar, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `abrir_app.bat` ou `streamlit run app/miravec_app.py` |
+| **Servidor MCP** | Servidor FastMCP (`@mcp.tool`) + OpenAI sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python -m mcp_server.servidor` ou `fastmcp dev inspector mcp_server/servidor.py` |
 | **Pipeline em Python** | Extrai, limpa, calcula, cruza e grava tudo com auditoria, em 8 etapas | `executar_windows.bat` ou `python -m pipeline` |
 | **Relatório Quarto** | A análise exploratória escrita, com 7 gráficos em ggplot2 (o único código em R) | `reports/relatorio-eda.html` |
 | **Página web** | Resultado numa página só, sem login, para apresentar | `data/processed/miravec_app.html` |
@@ -200,7 +201,8 @@ O status no Notion precisa ser atualizado pelo grupo.
 │   ├── qualidade.py         diagnóstico, 11 verificações, auditoria
 │   ├── saidas.py            pontos do mapa do app, página web
 │   └── carga.py             SHA-256, SQLite, catálogo
-├── app/                     app com login (Streamlit)
+├── app/                     app com login e Assistente IA (Streamlit)
+├── mcp_server/              servidor MCP (FastMCP + BancoNeon/BancoSQLite + AssistenteGPT)
 ├── web/                     modelos HTML da página e do mapa
 ├── reports/                 relatório Quarto (.qmd em R e .html)
 ├── notebooks/               notebook (matplotlib e seaborn)
@@ -246,6 +248,7 @@ de lacuna levaria a recomendar uma EDL onde já existe uma (itens 9 e 17 de
 ## Documentos
 
 - [docs/README.md](docs/README.md): mapa da documentação e glossário
+- [docs/mcp-agente.md](docs/mcp-agente.md): servidor MCP e Assistente IA no dashboard
 - [docs/roteiro-slides-sr2.md](docs/roteiro-slides-sr2.md): roteiro técnico para apresentação da SR2 (Engenharia de Dados)
 - `DECISOES-DE-LIMPEZA.md`: cada tratamento e por quê (45 itens)
 - `REGISTRO-IA.md`: uso de IA no desenvolvimento e como foi conferido

@@ -12,6 +12,7 @@ no seu recorte. Os dados vem do pipeline (python -m pipeline).
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -19,11 +20,16 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_DIR_APP = Path(__file__).resolve().parent
+_RAIZ = _DIR_APP.parent
+sys.path.insert(0, str(_DIR_APP))
+sys.path.insert(0, str(_RAIZ))
 
 import auth  # noqa: E402
 import dados  # noqa: E402
-from armazenamento import Armazenamento, agora  # noqa: E402
+from armazenamento import Armazenamento, agora, ler_env_local  # noqa: E402
+from mcp_server.assistente import MODELO_PADRAO, AssistenteGPT  # noqa: E402
+from mcp_server.banco import BancoComLimite, BancoRecortadoSQLite  # noqa: E402
 
 INATIVIDADE_S = 30 * 60
 STATUS = ["conferida: está certa na origem", "corrigida na planilha", "não consegui conferir"]
@@ -398,6 +404,150 @@ def pagina_contexto() -> None:
                    f". Baixado em {str(f.baixado_em.dropna().max())[:10]}.")
 
 
+@st.cache_resource
+def _banco_assistente_sqlite(perfil: str, ds: str | None, bairros: tuple[str, ...]) -> BancoRecortadoSQLite:
+    u_recorte = auth.Usuario(email="recorte@miravec", nome="recorte", perfil=perfil, ds=ds, bairros=bairros)
+    return BancoRecortadoSQLite(dados.BANCO_PIPELINE, u_recorte, limite=50)
+
+
+def _obter_banco_assistente(u: auth.Usuario, fonte_escolhida: str):
+    if u.perfil == "gestor" and fonte_escolhida == "Banco Neon (PostgreSQL)":
+        url_neon = os.environ.get("NEON") or os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED")
+        if url_neon:
+            return BancoComLimite(url_neon, limite=50)
+    return _banco_assistente_sqlite(u.perfil, u.ds, u.bairros)
+
+
+def pagina_assistente() -> None:
+    ler_env_local()
+    u = st.session_state.usuario
+    st.header("Assistente IA")
+    st.caption(
+        f"Recorte: {u.area} · modo **somente leitura** (mesma base e regras do servidor MCP em `mcp_server/`)"
+    )
+
+    fonte_escolhida = "Banco analítico MIRAVEC (SQLite)"
+    url_neon = os.environ.get("NEON") or os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED")
+    if u.perfil == "gestor" and url_neon:
+        fonte_escolhida = st.radio(
+            "Fonte consultada pelo agente",
+            ["Banco analítico MIRAVEC (SQLite)", "Banco Neon (PostgreSQL)"],
+            horizontal=True,
+        )
+
+    try:
+        db = _obter_banco_assistente(u, fonte_escolhida)
+    except FileNotFoundError as e:
+        st.error(str(e))
+        return
+
+    with st.expander("Explorar ferramentas MCP (somente leitura)", expanded=False):
+        tabelas = db.listar_tabelas()
+        if not tabelas:
+            st.info("Nenhuma tabela disponível neste recorte.")
+        else:
+            c1, c2 = st.columns([2, 1])
+            tab_sel = c1.selectbox("Tabela", tabelas, key="mcp_tab_sel")
+            total_linhas = db.consultar(f'SELECT COUNT(*) AS total FROM "{tab_sel}"')[0]["total"]
+            c2.metric("Linhas no seu recorte", num(total_linhas))
+            st.dataframe(pd.DataFrame(db.descrever_tabela(tab_sel)), hide_index=True, use_container_width=True)
+
+        sql_teste = st.text_input(
+            "Testar comando SQL (apenas SELECT; comandos de escrita são bloqueados pelo banco)",
+            value=f'SELECT * FROM "{tabelas[0]}" LIMIT 5' if tabelas else "",
+            key="mcp_sql_teste",
+        )
+        if st.button("Executar consulta MCP", key="mcp_btn_sql") and sql_teste.strip():
+            try:
+                res = db.consultar(sql_teste)
+                st.dataframe(pd.DataFrame(res), hide_index=True, use_container_width=True)
+            except Exception as e:
+                st.error(f"Bloqueado ou inválido: {e}")
+
+    chave_gpt = os.environ.get("GPT") or os.environ.get("OPENAI_API_KEY")
+    modelo = os.environ.get("MODELO") or MODELO_PADRAO
+    if not chave_gpt:
+        st.info(
+            "Para conversar com o Assistente IA em português, adicione sua chave da OpenAI no `.env.local` "
+            "(nunca no GitHub):\n\n"
+            "```env\n"
+            "GPT=sk-...\n"
+            f"MODELO={MODELO_PADRAO}\n"
+            "```"
+        )
+        return
+
+    chave_hist = f"chat_ia_{u.email}_{fonte_escolhida}"
+    if chave_hist not in st.session_state:
+        st.session_state[chave_hist] = []
+
+    st.caption(f"Modelo ativo: `{modelo}` · dialeto: `{db.dialeto}`")
+    if u.perfil == "gestor":
+        sugestoes = [
+            "Quais são os 5 bairros prioritários para instalar novas EDLs?",
+            "Qual foi o IDO médio por mês em 2026?",
+            "Quantas pendências de leitura existem hoje?",
+            "Qual é a conclusão atual sobre a eficácia das EDLs?",
+        ]
+    else:
+        sugestoes = [
+            "Quais são os bairros prioritários para novas EDLs no meu recorte?",
+            "Quantas armadilhas estão cobertas e descobertas por EDL aqui?",
+            "Quantas pendências de leitura existem no meu recorte?",
+            "Qual foi o total de ovos e armadilhas examinadas em 2026 aqui?",
+        ]
+    cols = st.columns(2)
+    pergunta_sugerida = None
+    for idx, texto in enumerate(sugestoes):
+        if cols[idx % 2].button(texto, key=f"mcp_sug_{idx}", use_container_width=True):
+            pergunta_sugerida = texto
+
+    for msg in st.session_state[chave_hist]:
+        with st.chat_message(msg["papel"]):
+            st.markdown(msg["texto"])
+            if msg.get("sql"):
+                with st.expander("Ver SQL gerado e dados retornados"):
+                    st.code(msg["sql"], language="sql")
+                    if msg.get("dados"):
+                        st.dataframe(pd.DataFrame(msg["dados"]), hide_index=True, use_container_width=True)
+
+    pergunta = st.chat_input("Faça uma pergunta em português sobre os dados do seu recorte...") or pergunta_sugerida
+    if not pergunta:
+        return
+
+    st.session_state[chave_hist].append({"papel": "user", "texto": pergunta})
+    with st.chat_message("user"):
+        st.markdown(pergunta)
+
+    with st.chat_message("assistant"):
+        sql = ""
+        try:
+            base_url = (
+                os.environ.get("LLM_BASE_URL")
+                or os.environ.get("OPENAI_API_BASE")
+                or os.environ.get("OPENAI_BASE_URL")
+            )
+            gpt = AssistenteGPT(chave_gpt, modelo=modelo, base_url=base_url)
+            with st.spinner("Gerando SQL e consultando o banco..."):
+                sql = gpt.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)
+                linhas = db.consultar(sql)
+                resposta = gpt.explicar_resultado(pergunta, linhas, recorte=u.area)
+            st.markdown(resposta)
+            with st.expander("Ver SQL gerado e dados retornados"):
+                st.code(sql, language="sql")
+                if linhas:
+                    st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
+            st.session_state[chave_hist].append(
+                {"papel": "assistant", "texto": resposta, "sql": sql, "dados": linhas}
+            )
+        except Exception as e:
+            erro_msg = f"Não foi possível responder: {e}"
+            st.error(erro_msg)
+            if sql:
+                st.code(sql, language="sql")
+            st.session_state[chave_hist].append({"papel": "assistant", "texto": erro_msg, "sql": sql})
+
+
 PAGINAS = {
     "visao":      (pagina_visao, "Visão geral", "📍"),
     "area":       (pagina_area, "Minha área", "📍"),
@@ -405,6 +555,7 @@ PAGINAS = {
     "contexto":   (pagina_contexto, "Contexto", "🌧️"),
     "instalar":   (pagina_instalar, "Onde instalar", "🎯"),
     "pendencias": (pagina_pendencias, "Conferir na origem", "✅"),
+    "assistente": (pagina_assistente, "Assistente IA", "🤖"),
     "usuarios":   (pagina_usuarios, "Usuários", "👥"),
     "conta":      (pagina_conta, "Minha conta", "🔑"),
 }

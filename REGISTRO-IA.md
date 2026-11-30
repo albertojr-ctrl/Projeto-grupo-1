@@ -352,6 +352,44 @@ renderizou o HTML do relatório (falta o Quarto aqui).
 
 ---
 
+## 2026-11-30 — Servidor MCP (FastMCP) e Assistente IA no dashboard
+
+**Pedido:** implementar um agente de IA no dashboard seguindo a Aula 11 (servidor MCP com
+`FastMCP` + banco somente leitura + cliente compatível com OpenAI).
+
+**O que a IA fez:**
+- Criado o pacote `mcp_server/`:
+  - `mcp_server/banco.py`: classes `BancoNeon` (`read_only=True`, consultas parametrizadas `%s`),
+    `BancoComLimite` (herança/polimorfismo), `BancoSQLite`, `BancoSQLiteComLimite` (`?mode=ro` +
+    `PRAGMA query_only = ON`) e `BancoRecortadoSQLite` (isola dados no servidor por perfil:
+    `gestor`, `gerente_ds` e `agente`). Tabelas sensíveis (`miravec_usuarios`, `miravec_acessos`)
+    ocultadas.
+  - `mcp_server/assistente.py`: classe `AssistenteGPT` com suporte a `MODELO` e `LLM_BASE_URL`
+    (compatível com OpenAI e DeepSeek) via `.env.local`/`.env`.
+  - `mcp_server/servidor.py`: servidor `FastMCP` expondo as 5 ferramentas (`listar_tabelas`,
+    `descrever_tabela`, `contar_linhas` com validação anti-SQL Injection, `executar_select`,
+    `perguntar_ao_banco`).
+  - `mcp_server/cliente_teste.py`: cliente assíncrono `fastmcp.Client(mcp)` para testes no terminal.
+- Integrada a página **Assistente IA** em `app/miravec_app.py`, habilitada em
+  `app/auth.py` para os 3 perfis e configurada em `app/armazenamento.py` (`ler_env_local()`).
+- Adicionados testes sem rede em `tests/mcp/test_mcp_server.py` e asserção de perfil em
+  `tests/app/test_auth.py`; criado `docs/mcp-agente.md` e atualizado `README.md` / `requirements.txt`.
+
+**Como foi conferido:**
+- **Testes automatizados (`python -m pytest -q`):** **67 passaram, 1 pulado** (teste condicional
+  de Postgres em `tests/app/test_auth.py`), cobrindo bloqueio de `DELETE`/`DROP`, limite de
+  linhas, proteção contra SQL Injection em `contar_linhas`, isolamento por perfil em
+  `BancoRecortadoSQLite` e fluxo completo via `fastmcp.Client(mcp)`.
+- **Validação ao vivo via `fastmcp.Client(mcp)` + API DeepSeek (`deepseek-chat`) + `miravec.sqlite`:**
+  listadas as 5 ferramentas e 33 tabelas; `perguntar_ao_banco` gerou `SELECT` válido e respondeu
+  corretamente os 3 bairros prioritários (Boa Viagem 23, Várzea 10, Afogados 7); `DELETE FROM leituras`
+  foi bloqueado com `OperationalError: attempt to write a readonly database`.
+
+**O que ficou de fora:** commit/push desta nova camada no GitHub e teste interativo no navegador
+via `streamlit run app/miravec_app.py`.
+
+---
+
 ## 2026-11-29 — Correções de qualidade, eficácia (painel balanceado e controle fixo) e extração real das APIs externas
 
 **Pedido:** preparar o repositório completo para o SR2 (05/12/2026), aplicar correções de maior
