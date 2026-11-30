@@ -85,8 +85,7 @@ TABELAS = {
     },
     "dim_distrito": {"ds": "s h", "distrito": "s ordem=ordem", "ordem": "i h"},
     "dim_edl": {
-        "id_edl": "s", "ds": "s h", "bairro": "s", "nome": "s", "categoria": "s",
-        "tipo": "s", "logradouro": "s", "qt_edl": "i h",
+        "id_edl": "s", "ds": "s h", "bairro": "s", "nome": "s", "tipo": "s", "qt_edl": "i h",
         "lat": "d lat h", "lon": "d lon h", "data_instalacao": "t", "precisao_data": "s",
         "status": "s", "coordenada": "s",
     },
@@ -96,16 +95,12 @@ TABELAS = {
     },
     "eficacia_coortes": {
         "coorte": "t", "armadilhas_tratadas": "i", "variacao_tratadas": "d h",
-        "variacao_controle": "d h", "efeito_ido": "d h", "efeito_ipo_pp": "d h",
+        "variacao_controle": "d h", "efeito_ido": "d h",
     },
     "eficacia_sensibilidade": {
         "raio_m": "i h", "raio": "s ordem=raio_m", "armadilhas_tratadas": "i",
         "armadilhas_controle": "i", "efeito_ido": "d h", "ic95_inf": "d h", "ic95_sup": "d h",
     },
-    # Qualidade: numeros da propria execucao. Soltas, sem relacao -- cada linha
-    # fala da base inteira e nao responde a filtro de distrito ou de periodo.
-    "diag_itens": {"secao": "s", "item": "s", "valor": "d h", "ordem": "i"},
-    "diag_verificacoes": {"verificacao": "s", "resultado": "s", "passou": "i h", "ordem": "i"},
 }
 
 DESCRICAO = {
@@ -117,8 +112,6 @@ DESCRICAO = {
     "pontos_mapa": "Pontos do mapa do app: ovitrampas dos últimos 90 dias com a faixa do IDO e EDLs ativas.",
     "eficacia_coortes": "Resultado do DiD por data de instalação (sem relação; já agregado).",
     "eficacia_sensibilidade": "Resultado do DiD por raio testado (sem relação; já agregado).",
-    "diag_itens": "Números do diagnóstico desta execução do pipeline (sem relação).",
-    "diag_verificacoes": "Verificações automáticas desta execução e o resultado (sem relação).",
 }
 
 # (lado muitos, lado um, ativa)
@@ -383,10 +376,8 @@ RETURN
 Coortes =
 COUNTROWS ( eficacia_coortes )
 
-// Efeito de uma coorte. A guarda HASONEVALUE devolve vazio na linha de total:
-// somar o efeito de 18 coortes nao significa nada.
 Efeito na coorte =
-IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ido] ) )
+SUM ( eficacia_coortes[efeito_ido] )
 
 Efeito na coorte (queda) =
 VAR e = [Efeito na coorte]
@@ -396,16 +387,14 @@ Efeito na coorte (alta) =
 VAR e = [Efeito na coorte]
 RETURN IF ( e >= 0, e )
 
-// Tabela ja agregada em R: a medida so repassa a linha do raio filtrado. Sem a
-// guarda, a linha de total somaria os tres raios e daria um numero sem sentido.
 Efeito no raio =
-IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[efeito_ido] ) )
+SUM ( eficacia_sensibilidade[efeito_ido] )
 
 IC 95% inferior =
-IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_inf] ) )
+SUM ( eficacia_sensibilidade[ic95_inf] )
 
 IC 95% superior =
-IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_sup] ) )
+SUM ( eficacia_sensibilidade[ic95_sup] )
 
 Título página eficácia =
 VAR caiu = COUNTROWS ( FILTER ( eficacia_coortes, eficacia_coortes[efeito_ido] < 0 ) )
@@ -454,84 +443,6 @@ VAR acima = COUNTROWS ( FILTER ( com_dado, [Atraso mediano (dias)] > 15 ) )
 RETURN
     "Em " & acima & " dos " & COUNTROWS ( com_dado )
         & " distritos, a digitação leva mais de um ciclo (mediana acima de 15 dias)"
-
-// ===== O efeito no IPO: a pergunta da disciplina na forma literal ==========
-// A AVD declarou a pergunta como "a positividade das ovitrampas cai no entorno
-// das EDLs?". Positividade e IPO. O projeto adotou o IDO porque o IPO satura
-// entre 97% e 99,5%, mas as duas ficam lado a lado de proposito: o IPO nao se
-// mover enquanto o IDO se move E o argumento de por que o indicador foi
-// trocado. Em pontos percentuais, nao em razao.
-Efeito na coorte (IPO, p.p.) =
-IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ipo_pp] ) )
-
-// Em relacao a: as coortes do recorte. Mede o teto do IPO, nao o efeito da EDL.
-Título página IPO perto da EDL =
-VAR quietas = COUNTROWS ( FILTER ( eficacia_coortes, ABS ( eficacia_coortes[efeito_ipo_pp] ) < 1 ) )
-VAR mediana = MEDIANX ( eficacia_coortes, eficacia_coortes[efeito_ipo_pp] )
-RETURN
-    "Em " & quietas & " das " & [Coortes] & " coortes a positividade se move menos de 1 ponto "
-        & "percentual (mediana " & FORMAT ( mediana, "+0.0;-0.0" ) & " p.p.)"
-
-
-// ===== Cadastro de EDL (tela Cadastro do app) ==============================
-
-// Locais de EDL ativos no filtro. Em relacao a: locais do recorte.
-Locais de EDL =
-CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa" ) + 0
-
-// Local ativo cuja coordenada nao foi encontrada nem na planilha nem no
-// shapefile: existe no territorio, mas nao entra em nenhum cruzamento espacial.
-Locais sem coordenada =
-CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-    dim_edl[coordenada] = "sem coordenada" ) + 0
-
-// Sem data de instalacao a estacao nao entra na medida de eficacia: nao da para
-// saber quando o antes termina e o depois comeca.
-Locais sem data de instalação =
-CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-    ISBLANK ( dim_edl[data_instalacao] ) ) + 0
-
-// Coordenada recuperada do shapefile, nao lida da planilha (DECISOES item 14).
-Locais com coordenada do shapefile =
-CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-    dim_edl[coordenada] = "shapefile" ) + 0
-
-Locais com EDL retirada =
-CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] <> "ativa" ) + 0
-
-// Em relacao a: locais de EDL ativos do recorte.
-% Locais com coordenada =
-DIVIDE ( [Locais de EDL] - [Locais sem coordenada], [Locais de EDL] )
-
-% Locais com data de instalação =
-DIVIDE ( [Locais de EDL] - [Locais sem data de instalação], [Locais de EDL] )
-
-Título página cadastro =
-"Dos " & [Locais de EDL] & " locais de EDL ativos, " & [Locais sem data de instalação]
-    & " não têm data de instalação e " & [Locais sem coordenada] & " não têm coordenada"
-
-
-// ===== Qualidade do dado (tela Qualidade do app) ===========================
-// As tabelas diag_* nao tem relacao no modelo: cada linha e um numero sobre a
-// base inteira. As medidas repassam a linha, com guarda para a de total.
-
-Número do diagnóstico =
-IF ( HASONEVALUE ( diag_itens[ordem] ), SUM ( diag_itens[valor] ) )
-
-Verificações =
-COUNTROWS ( diag_verificacoes ) + 0
-
-Verificações que passaram =
-CALCULATE ( COUNTROWS ( diag_verificacoes ), diag_verificacoes[resultado] = "passou" ) + 0
-
-Título página qualidade =
-VAR total = [Verificações]
-VAR ok = [Verificações que passaram]
-RETURN
-    IF ( ok = total,
-        "As " & total & " verificações automáticas desta execução passaram",
-        total - ok & " de " & total & " verificações falharam: confira a causa antes de "
-            & "publicar estes números" )
 """
 
 # a versao em medidas.dax do "IDO ano anterior" compara o ano inteiro de 2025 com o
@@ -542,13 +453,6 @@ RETURN
     CALCULATE ( [IDO], SAMEPERIODLASTYEAR ( datas ) )"""
 
 FORMATOS = {
-    "Locais de EDL": "#,0", "Locais sem coordenada": "#,0",
-    "Locais sem data de instalação": "#,0", "Locais com coordenada do shapefile": "#,0",
-    "Locais com EDL retirada": "#,0", "% Locais com coordenada": "0%",
-    "% Locais com data de instalação": "0%", "Número do diagnóstico": "#,0",
-    "Verificações": "#,0", "Verificações que passaram": "#,0",
-    "Efeito na coorte (IPO, p.p.)": "+0.0;-0.0;0.0",
-    "Efeito na coorte": "+0.0%;-0.0%;0.0%", "Efeito no raio": "+0.0%;-0.0%;0.0%",
     "IPO": "0.0", "IDO": "#,0", "IDO ano anterior": "#,0", "IDO acumulado no ano": "#,0",
     "IDO mês anterior": "#,0", "IDO mês completo": "#,0", "IDO 1º semestre": "#,0",
     "IDO 2º semestre": "#,0", "IDO até 250 m": "#,0", "IDO a mais de 1 km": "#,0",
@@ -597,40 +501,13 @@ def nome_tmdl(n):
     return n if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", n) else "'" + n.replace("'", "''") + "'"
 
 
-def medidas_do_modelo():
-    """Medidas na ordem em que entram no modelo: bi/medidas.dax + MEDIDAS_EXTRAS."""
+def tmdl_medidas():
     medidas = ler_medidas((BI / "medidas.dax").read_text(encoding="utf-8"))
     medidas = [(n, IDO_ANO_ANTERIOR if n == "IDO ano anterior" else e, c) for n, e, c in medidas]
     medidas += ler_medidas(MEDIDAS_EXTRAS)
     nomes = [n for n, _, _ in medidas]
     if len(nomes) != len(set(nomes)):
-        raise SystemExit(f"medida repetida: {sorted({n for n in nomes if nomes.count(n) > 1})}")
-    return medidas
-
-
-def escrever_listagem_medidas(medidas):
-    """bi/medidas-no-modelo.dax: todas as medidas como ficam no modelo.
-
-    bi/medidas.dax tem so as medidas base e e ENTRADA deste gerador; as das
-    paginas estao em MEDIDAS_EXTRAS, aqui. Quem quiser ler o conjunto completo
-    le esta listagem, que e reescrita a cada geracao e por isso nunca sai de
-    sincronia com o modelo.
-    """
-    L = ["// medidas-no-modelo.dax --------------------------------------------------",
-         "// GERADO por bi/gerar_pbip.py -- nao edite a mao.",
-         "// Medidas base: bi/medidas.dax. Medidas das paginas: MEDIDAS_EXTRAS, no",
-         f"// gerador. Esta e a uniao das duas, na ordem do modelo: {len(medidas)} medidas.", ""]
-    for n, e, c in medidas:
-        if c:
-            L.append(f"// {c}")
-        L += [f"{n} =", e, ""]
-    escrever(BI / "medidas-no-modelo.dax", "\n".join(L))
-
-
-def tmdl_medidas():
-    medidas = medidas_do_modelo()
-    escrever_listagem_medidas(medidas)
-    nomes = [n for n, _, _ in medidas]
+        raise SystemExit("medida repetida em medidas.dax")
     L = [f"/// Todas as medidas do relatório (épico Dashboard de BI: medidas explícitas).",
          f"table {MED}", f"\tlineageTag: {tag(MED)}", ""]
     for n, e, c in medidas:
@@ -664,25 +541,7 @@ def tmdl_medidas():
     return "\n".join(L), nomes
 
 
-def pasta_dados_atual():
-    """O caminho que ja esta no modelo.
-
-    Regenerar apaga o SemanticModel inteiro. Sem isto, cada geracao desfaria o
-    bi/apontar_pasta_dados.ps1 de quem clonou o repositorio, e a atualizacao no
-    Power BI falharia com um erro de arquivo nao encontrado que nao diz o porque.
-    """
-    arq = MODELO / "definition" / "expressions.tmdl"
-    if arq.exists():
-        m = re.search(r'expression PastaDados = "([^"]*)"', arq.read_text(encoding="utf-8"))
-        if m and m.group(1):
-            return m.group(1)
-    return PASTA_PADRAO
-
-
 def gerar_modelo():
-    pasta = pasta_dados_atual()
-    if pasta != PASTA_PADRAO:
-        print(f"pasta de dados preservada: {pasta}")
     if MODELO.exists():
         shutil.rmtree(MODELO)
     d = MODELO / "definition"
@@ -711,7 +570,7 @@ def gerar_modelo():
         ""]))
     escrever(d / "expressions.tmdl", "\n".join([
         "/// Pasta com os CSV do modelo estrela (saída de Rscript executar_pipeline.R).",
-        f'expression PastaDados = "{pasta}" meta [IsParameterQuery=true, Type="Text", '
+        f'expression PastaDados = "{PASTA_PADRAO}" meta [IsParameterQuery=true, Type="Text", '
         "IsParameterQueryRequired=true]",
         f"\tlineageTag: {tag('PastaDados')}",
         "",
@@ -1135,38 +994,6 @@ def paginas():
             "para \"onde dentro do bairro\". Dica de ferramenta mostra o código da armadilha")
     P.append(p)
 
-    # ---- 6b. Mapa do Recife (visual de mapa nativo, com mapa de fundo) -----
-    # Mesmo cruzamento da pagina anterior, sobre a geografia da cidade. A pagina
-    # de dispersao fica como alternativa de proposito: o visual de mapa depende de
-    # internet e de permissao do tenant, e sem os dois ele nao desenha. No visual
-    # de mapa, X e a latitude e Y a longitude -- o contrario da dispersao.
-    p = Pagina("mapa_recife", "Mapa do Recife",
-               "O mesmo cruzamento sobre o mapa da cidade (últimos 90 dias de coleta)")
-    p.filtro_pagina("dim_calendario.janela_mapa", "'sim'")
-    p.filtro_pagina("dim_armadilha.no_recife", "'sim'")
-    p.segmentacao("ds", "dim_distrito.distrito", 1056, 16, rotulo="Distrito")
-    p.visual(
-        "mapa_geo", "map", 24, CORPO_Y, 1232, CORPO_H,
-        papeis={"Category": ["pontos_mapa.id"], "Series": ["pontos_mapa.classe"],
-                "X": [("[Latitude]", "Latitude")], "Y": [("[Longitude]", "Longitude")]},
-        ordem=[("pontos_mapa.classe", "Ascending")],
-        objetos={"dataPoint": cores_series(
-                     [(comparacao("pontos_mapa.classe", "'" + c.replace("'", "''") + "'"), h)
-                      for c, h in rampa.items()]),
-                 "legend": [{"properties": {"show": lit("true"), "position": txt("Right")}}],
-                 "bubbles": [{"properties": {"bubbleSize": lit("-30D")}}]},
-        titulo_medida="Título página cobertura",
-        subtitulo="O mesmo conteúdo da página Mapa de cobertura, agora sobre o mapa da cidade. "
-                  "Laranja: ovitrampa na faixa do IDO, do claro ao escuro. Azul: EDL ativa. Este "
-                  "visual precisa de internet e de permissão do tenant; sem um dos dois, use a "
-                  "página Mapa de cobertura, que não depende de nenhum.")
-    p.ficha("Localizar concentrações e lacunas sobre a geografia real",
-            "Ponto sobre mapa; posição geográfica verdadeira, luminosidade de uma rampa laranja "
-            "para o IDO e azul (matiz oposta) para a EDL. O mapa de fundo dá a referência de "
-            "bairro e de via que a dispersão não tem",
-            "Distrito: aproxima a leitura no território de quem mantém aquele cadastro")
-    P.append(p)
-
     # ---- 7. Bairros (gráfico 5 do relatório, multivariado; tabela do app) ---
     p = Pagina("bairros", "Bairros",
                "Os bairros mais infestados são os menos cobertos por EDL? (últimos 90 dias)")
@@ -1236,7 +1063,7 @@ def paginas():
     p = Pagina("eficacia", "Eficácia",
                "As EDLs instaladas reduziram os ovos perto delas? (diferença em diferenças)")
     p.visual(
-        "coortes", "barChart", 24, CORPO_Y, 760, 336,
+        "coortes", "barChart", 24, CORPO_Y, 760, CORPO_H,
         papeis={"Category": ["eficacia_coortes.coorte"],
                 "Y": [("[Efeito na coorte (queda)]", "Caiu perto da EDL"),
                       ("[Efeito na coorte (alta)]", "Subiu perto da EDL")]},
@@ -1259,19 +1086,6 @@ def paginas():
             "qualquer EDL, antes e depois da instalação. As coortes, uma a uma, não têm intervalo: "
             "várias têm menos de 10 armadilhas tratadas, por isso a conclusão vem da tabela.",
             800, 372, 456, 236, chave="leitura")
-    p.visual(
-        "ido_x_ipo", "tableEx", 24, 448, 760, 160,
-        papeis={"Values": ["eficacia_coortes.coorte",
-                           ("[Efeito na coorte]", "Efeito no IDO"),
-                           ("[Efeito na coorte (IPO, p.p.)]", "Efeito no IPO (p.p.)"),
-                           "eficacia_coortes.armadilhas_tratadas"]},
-        ordem=[("eficacia_coortes.coorte", "Ascending")],
-        titulo_medida="Título página IPO perto da EDL",
-        subtitulo="A AVD declarou a pergunta como \u201ca positividade cai no entorno das EDLs?\u201d, "
-                  "e esta é a resposta literal. Várias coortes tratadas partem de 100,0% de "
-                  "positividade: no teto, o IPO não tem como mostrar redução. O IDO, que conta "
-                  "ovos na palheta positiva, ainda tem variação. As duas colunas lado a lado são "
-                  "o argumento da troca de indicador.")
     p.ficha("Comparar estimativas com um valor de referência (zero) e entre si",
             "Barra divergente; comprimento a partir do zero, azul para queda e laranja para alta. "
             "Tabela para o efeito por raio com o intervalo",
@@ -1309,67 +1123,6 @@ def paginas():
             "vertical numa escala comum, com a referência de um ciclo",
             "Nenhuma de propósito: o atraso não deve filtrar o IDO das outras páginas")
     P.append(p)
-
-    # ---- 11. Cadastro de EDL (tela Cadastro do app) ------------------------
-    p = Pagina("cadastro", "Cadastro de EDL",
-               "O que falta no cadastro para a estação entrar na medida de eficácia?")
-    p.segmentacao("ds", "dim_distrito.distrito", 1056, 16, rotulo="Distrito")
-    p.cartao("c_locais", "Locais de EDL", "Locais ativos", 24, CORPO_Y, w=236)
-    p.cartao("c_edls", "EDLs ativas", "EDLs instaladas", 276, CORPO_Y, w=236)
-    p.cartao("c_sem_data", "Locais sem data de instalação", "Sem data de instalação",
-             528, CORPO_Y, w=236)
-    p.cartao("c_sem_coord", "Locais sem coordenada", "Sem coordenada", 780, CORPO_Y, w=236)
-    p.visual(
-        "cadastro", "tableEx", 24, 208, 1232, 400,
-        papeis={"Values": ["dim_edl.id_edl", "dim_edl.nome", "dim_edl.categoria",
-                           "dim_edl.bairro", "dim_edl.logradouro",
-                           ("[EDLs ativas]", "EDLs"), "dim_edl.data_instalacao",
-                           ("dim_edl.precisao_data", "Precisão da data"),
-                           ("dim_edl.coordenada", "Origem da coordenada"), "dim_edl.status"]},
-        ordem=[("dim_edl.bairro", "Ascending")],
-        titulo_medida="Título página cadastro",
-        subtitulo="Um ponto estratégico por linha. Precisão da data: dia quando a planilha traz a "
-                  "data exata, mês quando a anotação diz só o mês (nesse caso vale o dia 01). "
-                  "Origem da coordenada: planilha, shapefile (recuperada) ou sem coordenada.")
-    p.ficha("Localizar um registro individual e ver o que falta nele",
-            "Tabela; posição em linha e coluna. É o único visual do relatório em que o registro "
-            "individual importa: para resolver a pendência o gestor precisa do nome do ponto",
-            "Distrito: cada DS mantém o seu próprio arquivo de EDL, e a pendência se resolve "
-            "distrito por distrito, com quem mantém aquele arquivo")
-    P.append(p)
-
-    # ---- 12. Qualidade do dado (tela Qualidade do app) ---------------------
-    p = Pagina("qualidade", "Qualidade do dado",
-               "Esta execução pode ser usada? O que o tratamento recuperou e o que ainda falta?")
-    p.cartao("c_ok", "Verificações que passaram", "Verificações que passaram", 24, CORPO_Y, w=300)
-    p.cartao("c_total", "Verificações", "Verificações desta execução", 340, CORPO_Y, w=300)
-    p.visual(
-        "itens", "tableEx", 24, 208, 760, 400,
-        papeis={"Values": [("diag_itens.ordem", "#"), "diag_itens.secao", "diag_itens.item",
-                           ("[Número do diagnóstico]", "Valor")]},
-        ordem=[("diag_itens.ordem", "Ascending")],
-        titulo_medida="Título página qualidade",
-        subtitulo="Números desta execução: volume lido, ganho da normalização da chave e "
-                  "completude espacial. A justificativa de cada tratamento está em "
-                  "DECISOES-DE-LIMPEZA.md.")
-    p.visual(
-        "verificacoes", "tableEx", 800, 208, 456, 400,
-        papeis={"Values": [("diag_verificacoes.ordem", "#"),
-                           ("diag_verificacoes.verificacao", "Verificação"),
-                           "diag_verificacoes.resultado"]},
-        ordem=[("diag_verificacoes.ordem", "Ascending")],
-        titulo="Verificações automáticas",
-        subtitulo="Uma falha aqui é aviso no log, não parada: o pipeline grava a saída de todo "
-                  "jeito, então confira a causa antes de publicar. Resultado zero num distrito "
-                  "inteiro é tratado como suspeita de defeito, não como achado.")
-    p.ficha("Conferir valores de controle da própria execução",
-            "Tabela; posição em linha e coluna. Número isolado, sem comparação visual: aqui o "
-            "valor exato importa mais do que a magnitude relativa",
-            "Nenhuma de propósito: estes números descrevem a base inteira e não respondem a "
-            "filtro de distrito ou de período — é por isso que as tabelas diag_* entram no "
-            "modelo sem relação")
-    P.append(p)
-
     return P
 
 
@@ -1472,30 +1225,11 @@ def conferir_dax():
         raise SystemExit("DAX com problema: " + "; ".join(erros))
 
 
-def conferir_csv():
-    """Confere as colunas de todo CSV ANTES de qualquer escrita destrutiva.
-
-    gerar_modelo() apaga o SemanticModel inteiro antes de reescrever. Sem esta
-    conferencia na frente, rodar o gerador sem ter rodado o pipeline em R
-    deixava o modelo pela metade: apagado e nao reescrito.
-    """
-    for nome, colunas in TABELAS.items():
-        arq = DADOS / f"{nome}.csv"
-        if not arq.exists():
-            raise SystemExit(f"{arq} não existe: rode Rscript executar_pipeline.R antes")
-        cab = next(csv.reader(open(arq, encoding="utf-8")))
-        falta = set(colunas) - set(cab)
-        if falta:
-            raise SystemExit(f"{nome}.csv sem as colunas {sorted(falta)}: "
-                             "rode Rscript executar_pipeline.R antes")
-
-
 def main():
     import sys
     tema = Path(sys.argv[1]) if len(sys.argv) > 1 else BI / "tema_base" / "CY24SU10.json"
     if not tema.exists():
         raise SystemExit(f"tema base do Power BI não encontrado: {tema}")
-    conferir_csv()
     conferir_dax()
     medidas = gerar_modelo()
     P = gerar_relatorio(tema)

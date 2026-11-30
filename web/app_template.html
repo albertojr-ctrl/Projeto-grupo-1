@@ -175,7 +175,6 @@ ol.rank .sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; font-va
     <nav class="tabs" aria-label="Telas">
       <a href="#painel" data-v="painel">Painel</a>
       <a href="#mapa" data-v="mapa">Mapa de cobertura</a>
-      <a href="#distancia" data-v="distancia">Distância e ovos</a>
       <a href="#eficacia" data-v="eficacia">Eficácia das EDLs</a>
       <a href="#cadastro" data-v="cadastro">Cadastro de EDLs</a>
       <a href="#qualidade" data-v="qualidade">Qualidade dos dados</a>
@@ -213,20 +212,6 @@ ol.rank .sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; font-va
           <div id="p-atraso-ds"></div>
           <div class="legend-inline"><span><i class="sq" style="background:var(--edl)"></i>até um ciclo</span><span><i class="sq" style="background:var(--warn)"></i>mais de um ciclo</span></div>
         </div>
-      </div>
-      <div class="card">
-        <h2 id="p-ipo-serie-h">IPO por mês</h2>
-        <p class="sub">Percentual de armadilhas positivas, na escala cheia de 0 a 100%. A escala é
-          proposta: o IPO fica colado no teto, e é por isso que o indicador de gestão do projeto
-          é o IDO, não ele.</p>
-        <div id="p-ipo-serie"></div>
-      </div>
-      <div class="card">
-        <h2 id="p-matriz-h">IDO por distrito e mês</h2>
-        <p class="sub">Os oito distritos lado a lado nos últimos doze meses fechados, para comparar
-          sem trocar o seletor. A intensidade acompanha o IDO, e o número está em cada célula: cor
-          sozinha não carrega informação.</p>
-        <div class="scroll" tabindex="0" role="region" aria-label="IDO por distrito sanitário e mês"><div id="p-matriz"></div></div>
       </div>
       <div class="card">
         <h2 id="p-bairros-h">Bairros com maior IDO no período</h2>
@@ -294,45 +279,6 @@ ol.rank .sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; font-va
   </section>
 
   <!-- ================= EFICÁCIA ================= -->
-  <!-- ================= DISTANCIA E OVOS ================= -->
-  <section class="view" id="v-distancia" hidden tabindex="0" aria-label="Distância à EDL e distribuição de ovos">
-    <div class="page">
-      <div class="page-head">
-        <div>
-          <h1>Distância à EDL e ovos por palheta</h1>
-          <p>Os dois cortes transversais da base inteira: o índice por faixa de distância até a
-            estação mais próxima, e como os ovos se distribuem entre as palhetas positivas.</p>
-        </div>
-      </div>
-      <div class="grid2">
-        <div class="card">
-          <h2 id="d-ipo-h">IPO por faixa de distância</h2>
-          <p class="sub">Escala cheia de 0 a 100%. O IPO não separa faixa nenhuma: por isso ele não
-            serve como indicador de gestão.</p>
-          <div id="d-ipo"></div>
-        </div>
-        <div class="card">
-          <h2 id="d-ido-h">IDO por faixa de distância</h2>
-          <p class="sub">Ovos por armadilha positiva. <b>Cuidado ao ler:</b> a faixa mais distante
-            tem o IDO mais baixo, o que lido de forma ingênua diria que a EDL piora a infestação. O
-            que explica isso é a ordem dos fatos — a estação é instalada onde a infestação já é
-            alta, não o contrário. Corte transversal não responde a efeito; quem responde é a tela
-            Eficácia, que compara cada área com ela mesma antes e depois.</p>
-          <div id="d-ido"></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Ovos por palheta positiva</h2>
-        <p class="sub">Distribuição das palhetas positivas por faixa de ovos. A distribuição é
-          assimétrica à direita: metade das palhetas fica abaixo da mediana de ovos, mas a cauda
-          acima de 500 puxa o IDO, que é média, para cima dela. É por isso que mediana e IDO não
-          coincidem.</p>
-        <div id="d-ovos"></div>
-        <p class="sub" id="d-ovos-n"></p>
-      </div>
-    </div>
-  </section>
-
   <section class="view" id="v-eficacia" hidden tabindex="0" aria-label="Eficácia das EDLs">
     <div class="page">
       <div class="page-head"><div>
@@ -388,7 +334,7 @@ ol.rank .sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; font-va
       </div>
       <div class="card">
         <div class="filters">
-          <div class="field" style="flex:1 1 220px"><label for="c-busca">Buscar</label><input type="search" id="c-busca" placeholder="Nome, bairro ou código"></div>
+          <div class="field" style="flex:1 1 220px"><label for="c-busca">Buscar</label><input type="search" id="c-busca" placeholder="Nome, endereço, bairro ou código"></div>
           <div class="field"><label for="c-ds">Distrito</label><select id="c-ds"><option value="0">Todos</option></select></div>
           <div class="field"><label for="c-filtro">Mostrar</label>
             <select id="c-filtro">
@@ -518,18 +464,17 @@ function linhaIDO(serie) {
 
 function barrasAtraso(rows, lim) {
   const W = 420, rowH = 26, m = { l: 56, r: 48, t: 6 }, H = m.t + rows.length * rowH + 22;
-  const max = niceMax(Math.max(lim * 1.4, ...rows.map((r) => r.p75 ?? r.mediana)), 5);
+  const max = niceMax(Math.max(lim * 1.4, ...rows.map((r) => r.mediana)), 5);
   const x = (v) => m.l + v / max * (W - m.l - m.r);
   let s = "";
   for (let v = 0; v <= max; v += 5) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${v}</text>`;
   rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5, acima = r.mediana > lim;
     s += `<text x="${m.l - 8}" y="${y0 + 12}" text-anchor="end" style="fill:var(--ink-2)">DS ${DSN[r.ds]}</text>
-      <rect x="${x(r.p25 ?? r.mediana)}" y="${y0 + 3}" width="${Math.max(2, x(r.p75 ?? r.mediana) - x(r.p25 ?? r.mediana))}" height="10" rx="2" style="fill:${acima ? "var(--warn)" : "var(--edl)"};opacity:.35"
-        data-tip="${esc(`<b>DS ${DSN[r.ds]}</b><br>metade das leituras entre ${fmt(r.p25 ?? r.mediana)} e ${fmt(r.p75 ?? r.mediana)} dias<br>mediana ${fmt(r.mediana)} dias · ${fmt(r.leituras)} leituras`)}"/>
-      <line x1="${x(r.mediana)}" x2="${x(r.mediana)}" y1="${y0}" y2="${y0 + 16}" style="stroke:${acima ? "var(--warn)" : "var(--edl)"}" stroke-width="3"/>
-      <text class="lbl" x="${x(r.p75 ?? r.mediana) + 6}" y="${y0 + 12}">${fmt(r.mediana)} d</text>`; });
+      <rect x="${m.l}" y="${y0}" width="${Math.max(2, x(r.mediana) - m.l)}" height="16" rx="3" style="fill:${acima ? "var(--warn)" : "var(--edl)"}"
+        data-tip="${esc(`<b>DS ${DSN[r.ds]}</b><br>mediana ${fmt(r.mediana)} dias · ${fmt(r.leituras)} leituras`)}"/>
+      <text class="lbl" x="${x(r.mediana) + 6}" y="${y0 + 12}">${fmt(r.mediana)} d</text>`; });
   s += `<line x1="${x(lim)}" x2="${x(lim)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--ink-2)" stroke-dasharray="3 3"/>`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dias entre coleta e digitação por distrito: caixa do primeiro ao terceiro quartil, traço na mediana">${s}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mediana de dias entre coleta e digitação por distrito">${s}</svg>`;
 }
 
 function renderPainel() {
@@ -555,16 +500,6 @@ function renderPainel() {
   $("p-serie-h").textContent = ult && mesmo
     ? `Em ${mesTxt(ult.mes)}, o IDO ficou ${pct(Math.abs(ult.ido / mesmo.ido - 1), 0, false)} ${ult.ido >= mesmo.ido ? "acima" : "abaixo"} de ${mesTxt(mesmo.mes)} (${fmt(ult.ido)} contra ${fmt(mesmo.ido)})`
     : ult && ant ? `O IDO ${ult.ido >= ant.ido ? "subiu" : "caiu"} ${pct(Math.abs(ult.ido / ant.ido - 1), 0, false)} de ${mesTxt(ant.mes)} para ${mesTxt(ult.mes)}` : "IDO por mês";
-  $("p-ipo-serie").innerHTML = linhaIPO(R.serie);
-  const mesesM = (D.painel.recortes["0"].serie || []).filter((s) => !s.parcial && s.ido != null).slice(-12).map((s) => s.mes);
-  $("p-matriz").innerHTML = matrizDistritos(mesesM);
-  let topo = null;
-  for (let k = 1; k <= 8; k++) for (const s of (D.painel.recortes[String(k)] || { serie: [] }).serie)
-    if (!s.parcial && s.ido != null && mesesM.includes(s.mes) && (!topo || s.ido > topo.ido)) topo = { ds: k, mes: s.mes, ido: s.ido };
-  if (topo) $("p-matriz-h").textContent = `O IDO mais alto dos últimos doze meses foi no DS ${DSN[topo.ds]}: ${fmt(topo.ido)} em ${mesTxt(topo.mes)}`;
-  const ipoS = R.serie.filter((s) => !s.parcial && s.ipo != null).map((s) => s.ipo);
-  if (ipoS.length) $("p-ipo-serie-h").textContent =
-    `O IPO fica entre ${fmt(Math.min(...ipoS), 1)}% e ${fmt(Math.max(...ipoS), 1)}% em todos os meses`;
   $("p-serie").innerHTML = linhaIDO(R.serie);
 
   const A = P.atraso_ds, piores = A.filter((r) => r.mediana > lim).map((r) => `DS ${DSN[r.ds]}`);
@@ -592,7 +527,7 @@ function barrasCoortes(rows) {
   rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5, neg = r.efeito < 0, x0 = x(0), x1 = x(r.efeito);
     s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${dataBR(r.coorte).slice(0, 6) + r.coorte.slice(2, 4)}</text>
       <rect x="${Math.min(x0, x1)}" y="${y0}" width="${Math.max(2, Math.abs(x1 - x0))}" height="18" rx="3" style="fill:${neg ? "var(--edl)" : "var(--q2)"}"
-        data-tip="${esc(`<b>Instalação em ${dataBR(r.coorte)}</b><br>${r.tratadas} armadilhas perto: ${pct(r.variacao_tratadas)}<br>áreas sem EDL: ${pct(r.variacao_controle)}<br>efeito no IDO: <b>${pct(r.efeito)}</b>${r.efeito_ipo == null ? "" : `<br>efeito no IPO: ${fmt(r.efeito_ipo, 1)} p.p.`}`)}"/>
+        data-tip="${esc(`<b>Instalação em ${dataBR(r.coorte)}</b><br>${r.tratadas} armadilhas perto: ${pct(r.variacao_tratadas)}<br>áreas sem EDL: ${pct(r.variacao_controle)}<br>efeito: <b>${pct(r.efeito)}</b>`)}"/>
       <text class="lbl" x="${neg ? Math.max(x1, m.l) - 6 : x1 + 6}" y="${y0 + 13}" text-anchor="${neg ? "end" : "start"}" style="font-size:11px">${pct(r.efeito, 0)}</text>
       <text x="${W - 4}" y="${y0 + 13}" text-anchor="end">${r.tratadas} arm.</text>`; });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Efeito no IDO por data de instalação">${s}</svg>`;
@@ -613,112 +548,6 @@ function sensibilidade(rows) {
       <text class="lbl" x="${x(r.efeito)}" y="${yc - 11}" text-anchor="middle" style="font-size:11px">${pct(r.efeito)}</text>`; });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Efeito e intervalo de 95% por raio">${s}</svg>`;
 }
-// IPO por mes na escala cheia: a linha colada no teto E a mensagem. Com escala
-// automatica o IPO pareceria oscilar muito, quando varia menos de 3 pontos.
-function linhaIPO(serie) {
-  const W = 560, H = 200, m = { l: 40, r: 44, t: 14, b: 26 };
-  const x = (mes) => m.l + (mes - 1) * (W - m.l - m.r) / 11;
-  const y = (v) => m.t + (100 - v) / 100 * (H - m.t - m.b);
-  const anos = [...new Set(serie.map((s) => s.mes.slice(0, 4)))].sort(), atual = anos[anos.length - 1];
-  const cor = (a) => a === atual ? "var(--edl)" : (anos.indexOf(a) === anos.length - 2 ? "var(--muted)" : "var(--none)");
-  let s = "";
-  for (let v = 0; v <= 100; v += 25) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  for (const a of anos) {
-    const S = serie.filter((q) => q.mes.startsWith(a) && q.ipo != null), c = cor(a), w = a === atual ? 2.5 : 1.5;
-    for (let i = 1; i < S.length; i++) {
-      const u = S[i - 1], q = S[i], tr = u.parcial || q.parcial;
-      s += `<line x1="${x(+u.mes.slice(5, 7))}" y1="${y(u.ipo)}" x2="${x(+q.mes.slice(5, 7))}" y2="${y(q.ipo)}" style="stroke:${c}" stroke-width="${w}"${tr ? ' stroke-dasharray="4 3"' : ""}/>`;
-    }
-    const u = S[S.length - 1];
-    if (u) s += `<text x="${x(+u.mes.slice(5, 7)) + 6}" y="${y(u.ipo) + 4}" style="fill:${c};font-size:11px">${a}</text>`;
-  }
-  s += MES.map((nm, i) => `<text x="${x(i + 1)}" y="${H - 6}" text-anchor="middle">${nm}</text>`).join("");
-  s += MES.map((nm, i) => { const w = (W - m.l - m.r) / 11, ms = String(i + 1).padStart(2, "0");
-    const linhas = anos.map((a) => serie.find((q) => q.mes === `${a}-${ms}`)).filter((q) => q && q.ipo != null)
-      .map((q) => `${q.mes.slice(0, 4)}: IPO ${fmt(q.ipo, 1)}%${q.parcial ? " (mês incompleto)" : ""}`).join("<br>");
-    return linhas ? `<rect x="${x(i + 1) - w / 2}" y="${m.t}" width="${w}" height="${H - m.t - m.b}" fill="transparent" data-tip="${esc(`<b>${nm}</b><br>${linhas}`)}"/>` : "";
-  }).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="IPO por mês, um traço por ano, escala de 0 a 100 por cento">${s}</svg>`;
-}
-
-// Barras de um indice por faixa (distancia a EDL). max fixo para o IPO: na
-// escala cheia fica evidente que as quatro faixas sao praticamente iguais.
-function barrasFaixa(rows, campo, max, cor, unidade, casas) {
-  const W = 430, rowH = 32, m = { l: 108, r: 56, t: 6 }, H = m.t + rows.length * rowH + 22;
-  const x = (v) => m.l + v / max * (W - m.l - m.r);
-  let s = "";
-  for (let i = 0; i <= 4; i++) { const v = max * i / 4;
-    s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 20}" style="stroke:var(--grid)"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${fmt(v, 0)}</text>`; }
-  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 7, v = r[campo];
-    s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${esc(r.faixa)}</text>
-      <rect x="${m.l}" y="${y0}" width="${Math.max(2, x(v) - m.l)}" height="18" rx="3" style="fill:${cor}"
-        data-tip="${esc(`<b>${r.faixa}</b><br>${fmt(r.armadilhas)} armadilhas · ${fmt(r.examinadas)} leituras<br>IPO ${fmt(r.ipo, 1)}% · IDO ${fmt(r.ido, 0)}`)}"/>
-      <text class="lbl" x="${x(v) + 6}" y="${y0 + 13}">${fmt(v, casas)}${unidade}</text>`; });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${campo === "ipo" ? "IPO" : "IDO"} por faixa de distância até a EDL mais próxima">${s}</svg>`;
-}
-
-// Distribuicao das palhetas positivas por faixa de ovos.
-function barrasOvos(rows) {
-  const W = 490, rowH = 28, m = { l: 118, r: 72, t: 6 }, H = m.t + rows.length * rowH + 22;
-  const max = Math.max(...rows.map((r) => r.pct));
-  const x = (v) => m.l + v / max * (W - m.l - m.r);
-  const cores = ["var(--q1)", "var(--q1)", "var(--q2)", "var(--q2)", "var(--q3)", "var(--q4)", "var(--q4)"];
-  let s = "";
-  rows.forEach((r, i) => { const y0 = m.t + i * rowH + 5;
-    s += `<text x="${m.l - 8}" y="${y0 + 13}" text-anchor="end" style="fill:var(--ink-2)">${esc(r.faixa)}</text>
-      <rect x="${m.l}" y="${y0}" width="${Math.max(2, x(r.pct) - m.l)}" height="18" rx="3" style="fill:${cores[Math.min(i, 6)]}"
-        data-tip="${esc(`<b>${r.faixa} ovos</b><br>${fmt(r.palhetas)} palhetas · ${pct(r.pct, 1, false)} das positivas`)}"/>
-      <text class="lbl" x="${x(r.pct) + 6}" y="${y0 + 13}">${pct(r.pct, 1, false)}</text>`; });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribuição das palhetas positivas por faixa de ovos">${s}</svg>`;
-}
-
-function renderDistancia() {
-  const A = D.analise, R = A.distancia;
-  const maxIdo = niceMax(Math.max(...R.map((r) => r.ido)) * 1.1, 50);
-  $("d-ipo").innerHTML = barrasFaixa(R, "ipo", 100, "var(--muted)", "%", 1);
-  $("d-ido").innerHTML = barrasFaixa(R, "ido", maxIdo, "var(--q3)", "", 0);
-  const ipos = R.map((r) => r.ipo), idos = R.map((r) => r.ido);
-  $("d-ipo-h").textContent = `O IPO varia ${fmt(Math.max(...ipos) - Math.min(...ipos), 1)} ponto percentual entre a faixa mais perto e a mais longe`;
-  $("d-ido-h").textContent = `O IDO varia ${fmt(Math.max(...idos) - Math.min(...idos), 0)} ovos entre as faixas`;
-  $("d-ovos").innerHTML = barrasOvos(A.ovos.faixas);
-  $("d-ovos-n").textContent = `${fmt(A.ovos.total)} palhetas positivas na base · mediana de ${fmt(A.ovos.mediana)} ovos · ${pct(A.ovos.pct_acima_mil, 1, false)} acima de 1.000 ovos`;
-  bindTips($("v-distancia"));
-}
-
-// IDO por distrito e mes: a matriz da pagina "Distritos e meses" do dashboard.
-// Os dados ja estao no app, um recorte por distrito; aqui so se cruza. Cor E
-// numero na mesma celula, porque informacao so por cor e vedada (epico E8); a
-// rampa e por luminosidade de uma cor so, que sobrevive aos dois temas.
-function matrizDistritos(meses) {
-  // so mes no formato aaaa-mm: uma data invalida que escapasse viraria rotulo
-  // "undefined" no cabecalho em vez de falhar visivelmente
-  meses = (meses || []).filter((m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m));
-  const linhas = [];
-  for (let k = 1; k <= 8; k++) {
-    const R = D.painel.recortes[String(k)];
-    if (!R) continue;
-    const por = {};
-    for (const s of R.serie) if (!s.parcial && s.ido != null) por[s.mes] = s.ido;
-    linhas.push({ ds: k, por });
-  }
-  const vals = [];
-  for (const l of linhas) for (const m of meses) if (l.por[m] != null) vals.push(l.por[m]);
-  if (!vals.length || !meses.length) return "<p class=\"sub\">Sem meses fechados suficientes.</p>";
-  vals.sort((a, b) => a - b);
-  const q = (pp) => vals[Math.min(vals.length - 1, Math.floor(pp * vals.length))];
-  const c1 = q(0.25), c2 = q(0.5), c3 = q(0.75);
-  const faixa = (v) => v == null ? -1 : v < c1 ? 0 : v < c2 ? 1 : v < c3 ? 2 : 3;
-  const TINTA = [15, 32, 48, 65];
-  const th = meses.map((m) => `<th scope="col">${mesTxt(m)}</th>`).join("");
-  const corpo = linhas.map((l) => `<tr><th scope="row">DS ${DSN[l.ds]}</th>` + meses.map((m) => {
-    const v = l.por[m], f = faixa(v);
-    const bg = f < 0 ? "transparent" : `color-mix(in srgb, var(--q3) ${TINTA[f]}%, transparent)`;
-    return `<td style="background:${bg};text-align:center" data-tip="${esc(`<b>DS ${DSN[l.ds]} · ${mesTxt(m)}</b><br>IDO ${fmt(v, 0)}`)}">${v == null ? "–" : fmt(v, 0)}</td>`;
-  }).join("") + "</tr>").join("");
-  return `<table class="t"><caption class="sr-only">IDO por distrito sanitário e mês, últimos doze meses fechados</caption>`
-    + `<thead><tr><th scope="col">Distrito</th>${th}</tr></thead><tbody>${corpo}</tbody></table>`;
-}
-
 function renderEficacia() {
   const E = D.eficacia, R = E.resumo;
   const cresce = R.efeito_cresce_perto_da_edl, inc = R.ic95_sup >= 0 && R.ic95_inf <= 0;
@@ -781,13 +610,13 @@ function filtrarCadastro() {
     if (f === "semdata" && !(at && semData(r))) return false;
     if (f === "semcoord" && !(at && semCoord(r))) return false;
     if (f === "ret" && at) return false;
-    return !q || [r.id, r.nome, r.bairro].some((v) => String(v ?? "").toLowerCase().includes(q));
+    return !q || [r.id, r.nome, r.logradouro, r.bairro].some((v) => String(v ?? "").toLowerCase().includes(q));
   });
   $("c-count").textContent = `${fmt(rows.length)} locais`;
   const inst = (r) => !r.instalacao ? `<span class="chip warn">sem data</span>` : (r.precisao === "mes" ? r.instalacao.slice(5, 7) + "/" + r.instalacao.slice(0, 4) + " (só o mês)" : dataBR(r.instalacao)) + (String(r.precisao).startsWith("suspeita") ? ` <span class="chip warn">data suspeita</span>` : "");
   const coord = (r) => r.coordenada === "sem coordenada" ? `<span class="chip warn">sem coordenada</span>` : r.coordenada === "shapefile" ? `<span class="chip ok">do shapefile</span>` : "da planilha";
   $("c-tab").innerHTML = `<thead><tr><th>Código</th><th>Distrito</th><th>Local</th><th>Bairro</th><th class="n">EDLs</th><th>Instalação</th><th>Coordenada</th><th>Situação</th></tr></thead><tbody>` +
-    (rows.length ? rows.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>DS ${DSN[r.ds]}</td><td>${esc(r.nome || "Sem nome")}${r.categoria ? `<div class="hint">${esc(r.categoria)}</div>` : ""}</td><td>${esc(r.bairro || "–")}</td><td class="n">${fmt(r.qt)}</td><td>${inst(r)}</td><td>${coord(r)}</td><td>${r.status === "ativa" ? "ativa" : `<span class="chip off">retirada</span>`}</td></tr>`).join("")
+    (rows.length ? rows.map((r) => `<tr><td class="mono">${esc(r.id)}</td><td>DS ${DSN[r.ds]}</td><td>${esc(r.nome || "Sem nome")}<div class="hint">${esc(r.logradouro || "")}${r.categoria ? " · " + esc(r.categoria) : ""}</div></td><td>${esc(r.bairro || "–")}</td><td class="n">${fmt(r.qt)}</td><td>${inst(r)}</td><td>${coord(r)}</td><td>${r.status === "ativa" ? "ativa" : `<span class="chip off">retirada</span>`}</td></tr>`).join("")
       : `<tr><td colspan="8" class="empty">Nenhum local com esses filtros.</td></tr>`) + "</tbody>";
 }
 ["c-busca", "c-ds", "c-filtro"].forEach((id) => $(id).addEventListener("input", filtrarCadastro));
@@ -796,19 +625,19 @@ function filtrarCadastro() {
 function renderQualidade() {
   const Q = D.qualidade, L0 = Q.leituras, J = Q.juncao, E = Q.espacial;
   $("q-origem").textContent = ORIG.fonte === "neon"
-    ? `Leituras e coordenadas lidas do banco Neon (tabelas monitoramento e cadastro, gravadas pelo ETL-GEVACZ) em ${dataBR(ORIG.extraido_em.slice(0, 10))} às ${ORIG.extraido_em.slice(11, 16)}; cadastro de EDL e shapefiles das planilhas da GEVACZ. Um comando refaz o caminho inteiro e confere o resultado.`
-    : "Tudo vem das planilhas e shapefiles da GEVACZ. Um comando refaz o caminho inteiro e confere o resultado.";
+    ? `Tudo lido do banco Neon em ${dataBR(ORIG.extraido_em.slice(0, 10))} às ${ORIG.extraido_em.slice(11, 16)}: leituras e coordenadas gravadas pelo ETL-GEVACZ (monitoramento e cadastro), cadastro de EDL e shapefiles gravados pelo carregador do MIRAVEC. Um comando (python -m pipeline) refaz o caminho inteiro e confere o resultado.`
+    : "Tudo vem das planilhas e shapefiles da GEVACZ. Um comando (python -m pipeline) refaz o caminho inteiro e confere o resultado.";
   $("q-flow").innerHTML = [
     ORIG.fonte === "neon"
-      ? ["Extração", "lê leituras e coordenadas do banco Neon, gravadas pelo ETL-GEVACZ", "R/00_neon.R"]
-      : ["Ingestão", "lê planilhas de 2024 a 2026 e shapefiles da GEVACZ", "R/01_ingestao.R"],
-    ["Padronização", "chaves, coordenadas, datas e estações retiradas", "R/utils.R"],
-    ["Índices", "IDO, IPO e atraso de digitação", "R/02_indices.R"],
-    ["Cobertura", "distância de cada armadilha à EDL", "R/03_cobertura.R"],
-    ["Verificação", "regras de qualidade a cada execução", "R/04_diagnostico.R"],
-    ["Mapa e eficácia", "onde instalar e se funcionou", "R/05 e R/06"],
-    ["App", "estas telas, com os dados embutidos", "R/07_app.R"],
-    ["Carga", "banco SQLite, auditoria, log e SHA-256 das fontes", "R/08_carga.R"],
+      ? ["Extração", "lê leituras, coordenadas, cadastro de EDL e shapefiles do banco Neon", "extracao/neon.py"]
+      : ["Extração", "lê planilhas de 2024 a 2026 e shapefiles da GEVACZ", "extracao/planilhas.py"],
+    ["Tratamento", "chaves, coordenadas, datas, contagens e estações retiradas", "tratamento.py"],
+    ["Índices", "IDO, IPO e atraso de digitação", "indices.py"],
+    ["Cobertura", "distância de cada armadilha à EDL", "cobertura.py"],
+    ["Mapa", "pontos quentes, onde instalar, mapa de calor", "mapa.py"],
+    ["Eficácia", "diferença em diferenças, raio e placebo", "eficacia.py"],
+    ["Página", "estas telas, com os dados embutidos", "saidas.py"],
+    ["Carga", "verificações, auditoria, SQLite e SHA-256 das fontes", "qualidade.py e carga.py"],
   ].map(([t, d, c], i) => `<li${i === 6 ? ' class="out"' : ""}><b>${t}</b><span>${d}</span><code>${c}</code></li>`).join("");
   $("q-leit").textContent = fmt(L0.linhas);
   const HI = Q.historico, anosL = Object.keys(HI.por_ano);
@@ -822,8 +651,8 @@ function renderQualidade() {
   $("q-ver-t").classList.toggle("warn", ok < V.length);
   const C = Q.conferencia;
   const T = Q.testes;
-  $("q-conf").textContent = (C ? `${C.iguais} de ${C.metricas} métricas iguais numa versão independente em Python (${dataBR(C.data)})` : "conferência com Python: rode tests/comparar_py_r.R") +
-    (T ? `; ${T.testes - T.falhas} de ${T.testes} testes unitários passaram (${dataBR(T.data)})` : "; testes: rode tests/rodar_testes.R");
+  $("q-conf").textContent = (C ? `${C.iguais} de ${C.metricas} recortes iguais à conta feita à mão nas células das planilhas (${dataBR(C.data)})` : "conferência à mão: rode python tests/conferencia_manual_indices.py") +
+    (T ? `; ${T.testes - T.falhas} de ${T.testes} testes unitários passaram (${dataBR(T.data)})` : "; testes: rode python -m pytest");
   const NC = Q.neon;
   if (NC) $("q-conf").textContent += `; Neon × planilhas: ${fmt(NC.leituras_iguais)} de ${fmt(NC.leituras)} leituras e ${fmt(NC.coord_neon)} de ${fmt(NC.coord_planilha)} coordenadas iguais (${dataBR(NC.data)})`;
   const linhas = [
@@ -858,7 +687,7 @@ function renderQualidade() {
 const M = D.mapa;
 const dist = (a, b, c, d) => { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))); };
 const OVT = M.ovt.map((r) => ({ lat: r[0], lon: r[1], id: r[2], ds: r[3], bairro: r[4], ido: r[5], ipo: r[6], ex: r[7], pos: r[8], ovos: r[9], oculta: !!r[10] }));
-const EDL = M.edl.map((r) => ({ lat: r[0], lon: r[1], id: r[2], ds: r[3], cat: r[4], nome: r[5], bairro: r[7], qt: r[8], inst: r[9], prec: r[10] }));
+const EDL = M.edl.map((r) => ({ lat: r[0], lon: r[1], id: r[2], ds: r[3], cat: r[4], nome: r[5], end: r[6], bairro: r[7], qt: r[8], inst: r[9], prec: r[10] }));
 for (const o of OVT) { let best = Infinity, who = null; for (const e of EDL) { const d = dist(o.lat, o.lon, e.lat, e.lon); if (d < best) { best = d; who = e; } } o.d = best; o.near = who; }
 const idos = OVT.map((o) => o.ido).filter((v) => v != null).sort((a, b) => a - b);
 const qt = (p) => { const i = p * (idos.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return idos[lo] + (idos[hi] - idos[lo]) * (i - lo); };
@@ -907,7 +736,7 @@ function specMapa(s, c, ovts, foco) {
         cor: k ? c(`--q${k}`) : c("--none"), borda: pri ? c("--ink") : desc ? c("--muted") : c("--ink-2"),
         espessura: pri || desc ? 2 : 0.7, tam: pri ? 110 : desc ? 80 : 50 };
     });
-  const edls = EDL.map((e) => ({ lon: e.lon, lat: e.lat, nome: e.nome || "Sem nome", bairro: e.bairro || "",
+  const edls = EDL.map((e) => ({ lon: e.lon, lat: e.lat, nome: e.nome || "Sem nome", end: `${e.end || ""} · ${e.bairro || ""}`,
     ds: "DS " + DSN[e.ds], qt: e.qt, inst: e.inst ? (e.prec === "mes" ? e.inst.slice(5, 7) + "/" + e.inst.slice(0, 4) : dataBR(e.inst)) : "sem data",
     cod: e.id, tam: Math.PI * Math.min(10, 4 + Math.sqrt(e.qt) * 1.4) ** 2 }));
   const camadas = [{
@@ -934,7 +763,7 @@ function specMapa(s, c, ovts, foco) {
     encoding: {
       longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
       size: { field: "tam", type: "quantitative", scale: null },
-      tooltip: [{ field: "nome", title: "Local com EDL" }, { field: "bairro", title: "Bairro" }, { field: "ds", title: "Distrito" },
+      tooltip: [{ field: "nome", title: "Local com EDL" }, { field: "end", title: "Endereço" }, { field: "ds", title: "Distrito" },
         { field: "qt", title: "EDLs no local" }, { field: "inst", title: "Instalação" }, { field: "cod", title: "Código" }]
     }
   });
@@ -1000,7 +829,7 @@ function iniciarMapa() {
 }
 
 // =================== navegação ===================
-const VIEWS = ["painel", "mapa", "distancia", "eficacia", "cadastro", "qualidade"];
+const VIEWS = ["painel", "mapa", "eficacia", "cadastro", "qualidade"];
 function mostrar() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "painel";
   for (const n of VIEWS) $("v-" + n).hidden = n !== v;
@@ -1022,6 +851,6 @@ function renderIdeia() {
   $("ideia").innerHTML = `<b>Em uma frase:</b> ${fmt(M.meta.pct_ovt_coberta)}% das ovitrampas já têm uma EDL a até ${raio} m, mas ${efeito}; ` +
     `os ${fmt(M.meta.pontos_prioridade)} pontos quentes sem EDL por perto${top ? `, com ${esc(top[0].toLowerCase().replace(/(^|\s)(\S)/g, (m, e, l) => e + l.toUpperCase()))} à frente (${top[1]})` : ""}, mostram onde instalar primeiro.`;
 }
-renderPainel(); renderDistancia(); renderEficacia(); renderCadastro(); renderQualidade(); renderIdeia();
+renderPainel(); renderEficacia(); renderCadastro(); renderQualidade(); renderIdeia();
 addEventListener("hashchange", mostrar); mostrar();
 </script>

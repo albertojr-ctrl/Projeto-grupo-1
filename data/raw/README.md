@@ -43,3 +43,10 @@ versões. Não é preciso renomear nada.
 O acervo entregue pela GEVACZ contém cópias do mesmo arquivo com tamanhos
 diferentes. Quando mais de um arquivo casa com o padrão, o pipeline usa o
 primeiro e emite aviso. Deixe aqui apenas a versão vigente.
+
+## Fontes externas (`externas/`)
+
+`python -m pipeline.extracao.externas` cria a pasta `externas/` com as respostas brutas do
+InfoDengue, do Open-Meteo, do IBGE e do INMET, e um `manifesto.csv` com a URL, a data e o
+SHA-256 de cada uma. O pipeline lê daqui (ou do Neon, com `--fonte neon`), nunca da API.
+O CSV anual da estação A301 baixado do portal do INMET pode ser posto em `externas/inmet/`.

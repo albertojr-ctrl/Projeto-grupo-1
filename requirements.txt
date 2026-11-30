@@ -1,13 +1,21 @@
-# Python do MIRAVEC: referência independente, notebook e conferências.
-#   pip install -r requirements.txt
+# MIRAVEC: tudo em Python. pip install -r requirements.txt
+# pipeline (python -m pipeline)
 pandas>=2.2
 numpy>=1.26
 openpyxl>=3.1
 xlrd>=2.0
 pyshp>=2.3
 pyproj>=3.6
+shapely>=2.0
+psycopg[binary]>=3.2
+# app com login (streamlit run app/miravec_app.py); pydeck e altair vêm com o streamlit
+streamlit>=1.40
+bcrypt>=4.1
+# notebook
 matplotlib>=3.8
 seaborn>=0.13
 jupyter>=1.0
 nbconvert>=7.0
 ipykernel>=6.0
+# testes (python -m pytest tests)
+pytest>=8.0

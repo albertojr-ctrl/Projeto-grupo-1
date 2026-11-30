@@ -178,7 +178,7 @@ code, .mono { font-family: var(--f-data); font-size: .95em; }
         <p><b>IDO</b> = ovos ÷ armadilhas positivas, somados nas coletas do período (sem o fator ×100). O período segue a data de coleta, não o número do ciclo, porque os ciclos se sobrepõem no tempo. <b>Ponto quente</b> = ovitrampa no quartil mais alto do IDO do Recife (≥ <span class="mono" id="corte"></span>).</p>
         <p>Armadilha examinada: tem contagem de ovos. Positiva: contagem maior que zero.</p>
         <p id="faltas"></p>
-        <p>Fonte: planilha de digitação OVT 2026, cadastro de EDLs 2026 e shapefiles de bairros, distritos e ovitrampas da GEVACZ. Gerado por <code>Rscript executar_pipeline.R</code> (etapa <code>R/05_mapa.R</code>).</p>
+        <p>Fonte: planilha de digitação OVT 2026, cadastro de EDLs 2026 e shapefiles de bairros, distritos e ovitrampas da GEVACZ. Gerado por <code>python -m pipeline</code> (etapa <code>pipeline/mapa.py</code>).</p>
       </section>
     </aside>
   </div>
@@ -191,7 +191,7 @@ const DSN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 0) => n == null || isNaN(n) ? "–" : n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
-// haversine, igual a distancia_m() do pipeline em R
+// haversine, igual a util.distancia_m() do pipeline
 const dist = (a, b, c, d) => { const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))); };
 
 // ovt: [lat, lon, id, ds, bairro, ido, ipo, examinadas, positivas, ovos]   edl: [lat, lon, id, ds, categoria, nome, endereco, bairro, qt, instalacao, precisao]

@@ -1,0 +1,441 @@
+"""miravec_app.py -- app do MIRAVEC com login e perfis de usuario.
+
+    streamlit run app/miravec_app.py
+
+O produto do MIRAVEC: cada pessoa entra com o seu e-mail e ve so o seu trabalho,
+no seu recorte. Os dados vem do pipeline (python -m pipeline).
+
+    Gestor da GEVACZ      Recife inteiro: visao geral, mapa, onde instalar, contexto, pendencias, usuarios
+    Gerente de distrito   o seu DS: visao geral, mapa, onde instalar, contexto, pendencias
+    Agente de campo       os seus bairros: as armadilhas da area, o mapa e o que conferir na origem
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import auth  # noqa: E402
+import dados  # noqa: E402
+from armazenamento import Armazenamento, agora  # noqa: E402
+
+INATIVIDADE_S = 30 * 60
+STATUS = ["conferida: está certa na origem", "corrigida na planilha", "não consegui conferir"]
+
+st.set_page_config(page_title="MIRAVEC", page_icon="🦟", layout="wide")
+
+
+@st.cache_resource
+def banco() -> Armazenamento:
+    return Armazenamento()
+
+
+def usuario_atual() -> auth.Usuario | None:
+    u = st.session_state.get("usuario")
+    if not u:
+        return None
+    if time.time() - st.session_state.get("ultimo_uso", 0) > INATIVIDADE_S:
+        sair("Sessão encerrada depois de 30 minutos sem uso. Entre de novo.")
+        return None
+    # perfil e ativo relidos do banco: desativar ou mudar o perfil vale na hora
+    u = auth.recarregar(banco(), u.email)
+    if not u:
+        sair("Seu acesso foi desativado.")
+        return None
+    st.session_state.usuario = u
+    st.session_state.ultimo_uso = time.time()
+    return u
+
+
+def sair(aviso: str | None = None) -> None:
+    st.session_state.clear()
+    if aviso:
+        st.session_state.aviso = aviso
+
+
+def conferencias() -> pd.DataFrame:
+    return pd.DataFrame(banco().consultar("SELECT chave, status, nota, email, quando FROM miravec_conferencias"),
+                        columns=["chave", "status", "nota", "email", "quando"])
+
+
+# --- Telas de acesso -----------------------------------------------------------
+
+def tela_login() -> None:
+    _, meio, _ = st.columns([1, 1.2, 1])
+    with meio:
+        st.title("MIRAVEC")
+        st.caption("Ovitrampas e estações disseminadoras · GEVACZ Recife")
+        if st.session_state.get("aviso"):
+            st.info(st.session_state.pop("aviso"))
+        with st.form("login"):
+            email = st.text_input("E-mail", autocomplete="username")
+            senha = st.text_input("Senha", type="password", autocomplete="current-password")
+            if st.form_submit_button("Entrar", type="primary", use_container_width=True):
+                try:
+                    st.session_state.usuario = auth.entrar(banco(), email, senha)
+                    st.session_state.ultimo_uso = time.time()
+                    st.rerun()
+                except auth.ErroLogin as e:
+                    st.error(str(e))
+        st.caption("Esqueceu a senha? Peça ao gestor da GEVACZ para redefinir.")
+
+
+def tela_trocar_senha(u: auth.Usuario, obrigatoria: bool) -> None:
+    st.header("Trocar a senha")
+    if obrigatoria:
+        st.warning("Esta é uma senha provisória. Crie a sua para continuar.")
+    with st.form("troca"):
+        atual = st.text_input("Senha atual", type="password", autocomplete="current-password")
+        nova = st.text_input(f"Senha nova (mínimo {auth.SENHA_MIN} caracteres, letras e números)",
+                             type="password", autocomplete="new-password")
+        repete = st.text_input("Repita a senha nova", type="password", autocomplete="new-password")
+        if st.form_submit_button("Salvar", type="primary"):
+            if nova != repete:
+                st.error("As duas senhas novas não são iguais.")
+            else:
+                try:
+                    auth.trocar_senha(banco(), u.email, atual, nova)
+                    st.success("Senha trocada.")
+                    st.session_state.usuario = auth.recarregar(banco(), u.email)
+                    time.sleep(0.8)
+                    st.rerun()
+                except auth.ErroLogin as e:
+                    st.error(str(e))
+
+
+# --- Páginas -------------------------------------------------------------------
+
+def num(x, casas=0):
+    if x is None or pd.isna(x):
+        return "—"
+    return f"{x:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def pagina_visao() -> None:
+    u = st.session_state.usuario
+    st.header("Visão geral" if u.perfil == "gestor" else f"Meu distrito: DS {u.ds}")
+    st.caption(f"Recorte: {u.area}")
+    i = dados.indicadores(u, conferencias())
+    c = st.columns(4)
+    variacao = None
+    if i["ido_mes"] and i["ido_ano_anterior"]:
+        variacao = f"{(i['ido_mes'] / i['ido_ano_anterior'] - 1) * 100:+.0f}% contra {i['mes_anterior']}".replace(".", ",")
+    c[0].metric(f"IDO de {i['mes']}", num(i["ido_mes"]), variacao, delta_color="inverse",
+                help="Ovos por armadilha positiva no último mês completo, contra o mesmo mês do ano anterior.")
+    c[1].metric("Pontos quentes sem EDL", num(i["pontos_quentes_sem_edl"]),
+                help="Armadilhas no quartil mais alto do IDO nos últimos 90 dias, sem EDL a até 500 m.")
+    c[2].metric("Pendências abertas", num(i["pendencias_abertas"]),
+                help="Leituras que precisam ser conferidas na planilha de origem.")
+    c[3].metric(f"Sem leitura no {i['ultimo_ciclo']}", num(i["sem_leitura_ultimo_ciclo"]),
+                help="Armadilhas fechadas, extraviadas ou sem contagem no último ciclo.")
+    st.caption("No menu: o **Mapa** mostra onde estão os pontos quentes; **Onde instalar** dá a lista "
+               "de bairros; **Contexto** cruza o IDO com casos de dengue, chuva e população.")
+
+
+def pagina_instalar() -> None:
+    u = st.session_state.usuario
+    st.header("Onde instalar primeiro")
+    st.caption(f"Recorte: {u.area} · bairros com pontos quentes sem EDL por perto, nos últimos 90 dias")
+    t = dados.onde_instalar(u)
+    if t.empty:
+        st.success("Nenhum ponto quente sem EDL no seu recorte.")
+        return
+    st.dataframe(t, hide_index=True, use_container_width=True,
+                 column_config={"% coberta por EDL": st.column_config.NumberColumn(format="%.0f%%"),
+                                "IDO": st.column_config.NumberColumn(format="%.0f")})
+    st.download_button("Baixar a lista (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
+                       "onde_instalar.csv", "text/csv")
+
+
+def pagina_area() -> None:
+    u = st.session_state.usuario
+    st.header("Minha área")
+    st.caption(f"Bairros: {u.area}")
+    t = dados.armadilhas_da_area(u)
+    if t.empty:
+        st.warning("Nenhuma armadilha encontrada nos seus bairros. Fale com o gestor.")
+        return
+    c = st.columns(3)
+    c[0].metric("Armadilhas", len(t))
+    c[1].metric("Pontos quentes sem EDL", int(t["ponto quente sem EDL"].sum()))
+    c[2].metric("Sem leitura na última visita", int((t["situação"] != "lida").sum()))
+    filtro = st.radio("Mostrar", ["todas", "só pontos quentes sem EDL", "só sem leitura"], horizontal=True)
+    if filtro == "só pontos quentes sem EDL":
+        t = t[t["ponto quente sem EDL"]]
+    elif filtro == "só sem leitura":
+        t = t[t["situação"] != "lida"]
+    st.dataframe(t, hide_index=True, use_container_width=True,
+                 column_config={"mapa": st.column_config.LinkColumn("mapa", display_text="abrir"),
+                                "ovos": st.column_config.NumberColumn(format="%d"),
+                                "ano": st.column_config.NumberColumn(format="%d")})
+    st.download_button("Baixar para levar a campo (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
+                       "minha_area.csv", "text/csv")
+
+
+def pagina_pendencias() -> None:
+    u = st.session_state.usuario
+    st.header("Conferir na origem")
+    st.caption(f"Recorte: {u.area} · leituras que o pipeline não decide sozinho; confira na planilha e responda")
+    p = dados.pendencias(u, conferencias())
+    if p.empty:
+        st.success("Nenhuma pendência no seu recorte.")
+        return
+    c = st.columns(2)
+    so_abertas = c[0].toggle("Só as abertas", value=True)
+    motivos = c[1].multiselect("Motivo", sorted(p.motivo.unique()), placeholder="Todos os motivos")
+    v = p[p.status == "aberta"] if so_abertas else p
+    if motivos:
+        v = v[v.motivo.isin(motivos)]
+    mostrar = v.rename(columns={"ds": "DS", "id_ovt": "armadilha", "n_ovos": "ovos", "dt_coleta": "coleta",
+                                "dt_leitura": "leitura", "dt_dig": "digitação", "nota": "observação",
+                                "email": "respondido por", "quando": "em"})
+    st.dataframe(mostrar[["ano", "ciclo", "DS", "bairro", "armadilha", "ovos", "situação", "coleta", "leitura",
+                          "digitação", "motivo", "status", "observação", "respondido por", "em"]],
+                 hide_index=True, use_container_width=True,
+                 column_config={"ano": st.column_config.NumberColumn(format="%d"),
+                                "ovos": st.column_config.NumberColumn(format="%d")})
+    if v.empty:
+        return
+    with st.form("responder"):
+        st.subheader("Responder uma pendência")
+        rotulos = {r.chave: f"{r.id_ovt} · ciclo {r.ciclo}/{r.ano} · {r.motivo}" for r in v.itertuples()}
+        chave = st.selectbox("Pendência", list(rotulos), format_func=rotulos.get)
+        status = st.radio("O que você encontrou", STATUS)
+        nota = st.text_input("Observação (opcional)", max_chars=300)
+        if st.form_submit_button("Registrar", type="primary"):
+            banco().executar("INSERT INTO miravec_conferencias VALUES (?, ?, ?, ?, ?)",
+                             (chave, status, nota.strip() or None, u.email, agora()))
+            st.success("Registrado.")
+            st.rerun()
+
+
+def pagina_usuarios() -> None:
+    u = st.session_state.usuario
+    if not auth.pode_ver(u, "usuarios"):      # defesa extra, alem do menu
+        st.error("Acesso restrito ao gestor.")
+        st.stop()
+    st.header("Usuários")
+    lista = pd.DataFrame(auth.listar_usuarios(banco()))
+    if len(lista):
+        tabela = lista.assign(
+            perfil=lista.perfil.map(auth.PERFIS),
+            ds=lista.ds.map(lambda d: f"DS {d}" if d else ""),
+            bairros=lista.bairros.fillna("").str.replace(";", ", ").str.title(),
+            ativo=lista.ativo.map({1: "sim", 0: "não"}),
+            trocar_senha=lista.trocar_senha.map({1: "sim", 0: "não"}),
+            criado_em=lista.criado_em.str[:16].str.replace("T", " "),
+            ultimo_login=lista.ultimo_login.fillna("").str[:16].str.replace("T", " ")
+        ).rename(columns={"email": "e-mail", "ds": "distrito", "trocar_senha": "senha provisória",
+                          "criado_em": "criado em (UTC)", "ultimo_login": "último acesso (UTC)"})
+        st.dataframe(tabela, hide_index=True, use_container_width=True)
+
+    st.subheader("Novo usuário")
+    perfil = st.selectbox("Perfil", list(auth.PERFIS), format_func=auth.PERFIS.get)
+    with st.form("novo"):
+        nome = st.text_input("Nome")
+        email = st.text_input("E-mail")
+        ds, bairros = None, []
+        if perfil == "gerente_ds":
+            ds = st.selectbox("Distrito", auth.DISTRITOS, format_func=lambda d: f"DS {d}")
+        if perfil == "agente":
+            b = dados.bairros_disponiveis()
+            bairros = st.multiselect("Bairros da área", b.bairro.tolist(),
+                                     format_func=lambda x: f"{x.title()} (DS {b.set_index('bairro').ds.get(x)})")
+        if st.form_submit_button("Criar", type="primary"):
+            try:
+                senha = auth.criar_usuario(banco(), email, nome, perfil, ds, bairros, criado_por=u.email)
+                st.success(f"Usuário criado. Senha provisória (passe à pessoa; ela troca no primeiro acesso): "
+                           f"**{senha}**")
+            except ValueError as e:
+                st.error(str(e))
+
+    if len(lista):
+        st.subheader("Redefinir senha ou desativar")
+        outros = [e for e in lista.email if e != u.email]
+        if outros:
+            alvo = st.selectbox("Usuário", outros)
+            c = st.columns(3)
+            if c[0].button("Redefinir senha"):
+                st.success(f"Senha provisória de {alvo}: **{auth.redefinir_senha(banco(), alvo)}**")
+            if c[1].button("Desativar"):
+                auth.definir_ativo(banco(), alvo, False)
+                st.rerun()
+            if c[2].button("Reativar"):
+                auth.definir_ativo(banco(), alvo, True)
+                st.rerun()
+
+
+def pagina_conta() -> None:
+    u = st.session_state.usuario
+    st.header("Minha conta")
+    st.write(f"**{u.nome}** · {u.email}")
+    st.write(f"Perfil: {u.perfil_nome} · Recorte: {u.area}")
+    tela_trocar_senha(u, obrigatoria=False)
+
+# cores do mapa: faixa do IDO em sequência clara -> escura (legível por daltônicos), EDL em azul
+CORES_CLASSE = {0: [158, 158, 158], 1: [254, 232, 200], 2: [253, 187, 132], 3: [227, 74, 51],
+                4: [127, 0, 0], 5: [42, 120, 214]}
+
+
+def pagina_mapa() -> None:
+    import pydeck as pdk
+    u = st.session_state.usuario
+    st.header("Mapa")
+    st.caption(f"Recorte: {u.area} · coletas de {dados.janela_do_mapa()}")
+    p = dados.pontos_do_mapa(u).dropna(subset=["lat", "lon"])
+    if p.empty:
+        st.warning("Nenhum ponto no seu recorte.")
+        return
+    modo = st.radio("Mostrar", ["armadilhas e EDLs", "mapa de calor (células de 500 m)"], horizontal=True)
+    camadas = []
+    if modo.startswith("mapa de calor"):
+        g = dados.grade_calor(u)
+        if g.empty:
+            st.info("O mapa de calor aparece depois da próxima execução do pipeline.")
+            return
+        q = g.ido.quantile([0.25, 0.5, 0.75]).tolist()
+        g["cor"] = [CORES_CLASSE[1 + sum(v >= x for x in q)] + [190] for v in g.ido]
+        g["poligono"] = [[[a, b], [c, b], [c, d], [a, d]] for a, b, c, d in
+                         zip(g.lon_min, g.lat_min, g.lon_max, g.lat_max)]
+        camadas.append(pdk.Layer("PolygonLayer", g, get_polygon="poligono", get_fill_color="cor",
+                                 get_line_color=[80, 80, 80, 120], line_width_min_pixels=1, pickable=True))
+        dica = "IDO {ido} · {armadilhas} armadilhas · {quentes} pontos quentes, {prioridade} sem EDL"
+        st.caption("Cada célula tem 500 m de lado e pelo menos 3 armadilhas; a cor é o quartil do IDO "
+                   "entre as células. Célula com uma armadilha só não aparece: não descreve uma área.")
+    else:
+        p["cor"] = [CORES_CLASSE[int(c)] + [230] for c in p.classe_ordem]
+        p["raio"] = [55 if t == "EDL" else 40 for t in p.tipo]
+        p["contorno"] = [[0, 0, 0, 255] if pr == "sim" else [255, 255, 255, 160] for pr in p.prioridade]
+        p["ido_txt"] = [f"IDO {v:.0f}" if pd.notna(v) else "" for v in p.ido]
+        camadas.append(pdk.Layer("ScatterplotLayer", p, get_position=["lon", "lat"], get_fill_color="cor",
+                                 get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color="contorno",
+                                 line_width_min_pixels=1, pickable=True))
+        dica = "{tipo} {id} · {bairro} · {classe} {ido_txt}"
+        legenda = sorted(p[["classe_ordem", "classe"]].drop_duplicates().itertuples(index=False))
+        st.markdown(" ".join(
+            f"<span style='display:inline-block;width:.8em;height:.8em;border-radius:50%;"
+            f"background:rgb({','.join(map(str, CORES_CLASSE[int(o)]))});border:1px solid #555'></span> {c}&nbsp;&nbsp;"
+            for o, c in legenda), unsafe_allow_html=True)
+        st.caption("Contorno preto: ponto quente sem EDL a até 500 m (prioridade).")
+    contorno = dados.contorno_bairros()
+    if contorno:
+        camadas.insert(0, pdk.Layer("GeoJsonLayer", contorno, stroked=True, filled=False,
+                                    get_line_color=[90, 90, 90, 150], line_width_min_pixels=1))
+    vista = pdk.ViewState(latitude=float(p.lat.mean()), longitude=float(p.lon.mean()),
+                          zoom=12 if u.perfil == "gestor" else 13)
+    st.pydeck_chart(pdk.Deck(layers=camadas, initial_view_state=vista, tooltip={"text": dica},
+                             map_style=None), use_container_width=True)
+
+
+def pagina_contexto() -> None:
+    import altair as alt
+    u = st.session_state.usuario
+    st.header("Contexto: casos, chuva e população")
+    s = dados.contexto_semanal(u)
+    if s.empty:
+        st.info("Ainda não há dados externos. No computador que roda o pipeline: "
+                "`python -m pipeline.extracao.externas` e depois `python -m pipeline --forcar`.")
+        return
+    s = s.assign(semana=pd.to_datetime(s.semana)).sort_values("semana")
+    s = s[s.semana >= s.semana[s.ido_recorte.notna()].min()]
+    prev = dados.previsao_chuva()
+    c = st.columns(3)
+    if "casos_dengue" in s and s.casos_dengue.notna().any():
+        ult = s[s.casos_dengue.notna()].iloc[-1]
+        c[0].metric(f"Casos de dengue, semana de {ult.semana:%d/%m}", num(ult.casos_dengue),
+                    help="Casos notificados no Recife (InfoDengue). As últimas semanas ainda recebem notificações.")
+    if len(prev):
+        c[1].metric("Chuva prevista, próximos 7 dias", f"{num(prev.chuva_mm.head(7).sum(), 0)} mm",
+                    help="Previsão do Open-Meteo para o centro do Recife.")
+    if s.ido_recorte.notna().any():
+        ult = s[s.ido_recorte.notna()].iloc[-1]
+        c[2].metric(f"IDO no recorte, semana de {ult.semana:%d/%m}", num(ult.ido_recorte))
+
+    # semana com poucas armadilhas examinadas no recorte dá um IDO que salta à toa
+    s.loc[s.examinadas_recorte < 30, "ido_recorte"] = None
+    base = alt.Chart(s).encode(x=alt.X("semana:T", title=None, axis=alt.Axis(format="%m/%Y")))
+    g_ido = base.mark_line(color="#2A78D6", point=True).encode(
+        y=alt.Y("ido_recorte:Q", title=f"IDO ({u.area})"),
+        tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO")])
+    graficos = [g_ido.properties(height=180)]
+    if "casos_dengue" in s:
+        graficos.append(base.mark_bar(color="#C0392B").encode(
+            y=alt.Y("casos_dengue:Q", title="casos de dengue (Recife)"),
+            tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), "casos_dengue:Q"]).properties(height=150))
+    if "chuva_mm" in s:
+        graficos.append(base.mark_bar(color="#7FA7C9").encode(
+            y=alt.Y("chuva_mm:Q", title="chuva na semana (mm)"),
+            tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("chuva_mm:Q", format=".0f")]
+        ).properties(height=120))
+    st.altair_chart(alt.vconcat(*graficos).resolve_scale(x="shared"), use_container_width=True)
+
+    d = dados.contexto_defasagem()
+    if len(d):
+        st.subheader("O IDO antecipa os casos?")
+        t = d.pivot(index="defasagem_semanas", columns="relacao", values="spearman").reset_index()
+        st.dataframe(t.rename(columns={"defasagem_semanas": "k (semanas)"}), hide_index=True,
+                     use_container_width=True)
+        st.caption("Correlação de Spearman (−1 a 1), Recife inteiro, semanas com 100 ou mais armadilhas "
+                   "examinadas. Chuva, ovos e casos sobem juntos na estação chuvosa: correlação aqui é "
+                   "associação, não prova de causa.")
+    b = dados.contexto_bairro(u)
+    if len(b):
+        st.subheader("Bairros com população (Censo 2022)")
+        st.dataframe(b.rename(columns={
+            "posicao": "posição", "populacao": "população", "densidade_hab_km2": "hab/km²",
+            "armadilhas_por_10mil_hab": "armadilhas por 10 mil hab", "edls_ativas": "EDLs ativas",
+            "edls_por_10mil_hab": "EDLs por 10 mil hab", "pontos_quentes_descobertos": "pontos quentes sem EDL"}),
+            hide_index=True, use_container_width=True)
+    f = dados.fontes_externas()
+    if len(f):
+        st.caption("Fontes: " + " · ".join(sorted(set(f.licenca.dropna()))) +
+                   f". Baixado em {str(f.baixado_em.dropna().max())[:10]}.")
+
+
+PAGINAS = {
+    "visao":      (pagina_visao, "Visão geral", "📍"),
+    "area":       (pagina_area, "Minha área", "📍"),
+    "mapa":       (pagina_mapa, "Mapa", "🗺️"),
+    "contexto":   (pagina_contexto, "Contexto", "🌧️"),
+    "instalar":   (pagina_instalar, "Onde instalar", "🎯"),
+    "pendencias": (pagina_pendencias, "Conferir na origem", "✅"),
+    "usuarios":   (pagina_usuarios, "Usuários", "👥"),
+    "conta":      (pagina_conta, "Minha conta", "🔑"),
+}
+
+
+def main() -> None:
+    u = usuario_atual()
+    if not u:
+        tela_login()
+        return
+    if u.trocar_senha:
+        tela_trocar_senha(u, obrigatoria=True)
+        return
+    with st.sidebar:
+        st.markdown(f"**{u.nome}**  \n{u.perfil_nome} · {u.area}")
+        if st.button("Sair", use_container_width=True):
+            sair("Você saiu.")
+            st.rerun()
+        try:
+            e = dados.ultima_execucao()
+            st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}")
+        except dados.SemDados:
+            pass
+        st.caption(f"Usuários em: {banco().onde}")
+    # so as paginas do perfil entram no menu; as outras nem existem para ele
+    paginas = [st.Page(PAGINAS[k][0], title=PAGINAS[k][1], icon=PAGINAS[k][2], url_path=k)
+               for k in auth.PAGINAS_POR_PERFIL[u.perfil]]
+    try:
+        st.navigation(paginas).run()
+    except dados.SemDados as e:
+        st.error(str(e))
+
+
+main()

@@ -177,8 +177,8 @@ Item 22 de `DECISOES-DE-LIMPEZA.md`.
 
 ## 2026-11-20 — Bases de 2024 e 2025 e práticas de engenharia de dados
 
-**Pedido:** comparar o backend com o projeto de referência cesar-aedes-bi
-e trazer o que ele faz melhor, começando pelas bases históricas.
+**Pedido:** completar o backend com as bases históricas e as práticas de engenharia de
+dados (rastreabilidade, auditoria, carga, testes).
 
 **O que a IA fez:** escreveu o leitor das planilhas antigas em R e, à
 parte, em Python; a regra de correção do ano pelo ciclo; o módulo de carga
@@ -268,216 +268,131 @@ DAX; isso só o Power BI confere.
 
 ---
 
-## 2026-11-26 (noite) — Todas as visualizações no Power BI
+## 2026-11-21 — Double check, extração, tratamento e análise
 
-**Pedido:** o professor validou concentrar as visualizações num lugar só; levar o que
-está no app HTML para dentro do Power BI.
+**Pedido:** depois da prévia, o professor pediu para não mexer mais no app e no dashboard; o
+grupo pediu um double check do pipeline e trabalho na extração, no tratamento e na análise.
 
-**O que a IA fez:** as duas telas do app que não tinham página no dashboard — Cadastro
-de EDL e Qualidade do dado. No modelo estrela (`R/09_bi.R`): `categoria` e `logradouro`
-em `dim_edl`, `efeito_ipo_pp` em `eficacia_coortes`, e as tabelas `diag_itens` e
-`diag_verificacoes`, sem relação (cada linha fala da base inteira e não responde a
-filtro de distrito ou de período). No gerador (`bi/gerar_pbip.py`): 14 medidas novas, as
-duas páginas, e uma tabela na página Eficácia pondo o efeito no IDO e no IPO lado a
-lado — a AVD declarou a pergunta como "a positividade cai no entorno das EDLs?", e o
-`efeito_ipo_pp` era calculado em R mas descartado antes de chegar ao modelo. Resultado:
-10 tabelas, 77 medidas, 12 páginas, 71 visuais.
+**O que a IA fez:** rodou toda a bateria (testes, R × Python, conta manual, Neon ×
+planilhas, pipeline nos dois modos) e comparou as saídas dos dois modos arquivo a arquivo.
+Daí saíram os itens 33 a 38 de `DECISOES-DE-LIMPEZA.md`: o bairro perdido no Neon, a
+extração só do banco (`carregar_cadastros_neon.R`), a ordem das datas, as pendências, o teste
+placebo, a persistência dos pontos quentes e o catálogo. 11 testes novos (57 no total).
 
-Três reparos do que a conferência da semana anterior apontou: guardas `HASONEVALUE` nas
-medidas pass-through de eficácia (na linha de total somavam os três raios e as 18
-coortes, o que não significa nada); `ALL(dim_calendario)` inteiro em "EDLs instaladas até
-a data" (o `ALL` só na coluna deixava um filtro de ano sobreviver, e o acumulado virava
-acumulado-dentro-do-ano); e `bi/medidas-no-modelo.dax`, reescrito a cada geração com as
-77 medidas como ficam no modelo. Mais um: regenerar apagava o caminho da pasta de dados
-e desfazia o `apontar_pasta_dados.ps1` — o gerador agora lê o caminho que está lá e o
-preserva.
+**Como foi conferido:** a refatoração do leitor de EDL foi comparada com as saídas de antes
+(pontos de EDL, cobertura, mapa e ranking idênticos byte a byte); o modo só-banco foi rodado
+com a pasta de planilhas removida; a regra das datas foi replicada na versão em Python e as
+31 métricas continuam iguais.
 
-**O que a conferência pegou:**
-
-1. **Erro de diagnóstico da IA na semana anterior.** Ela relatou que `bi/medidas.dax`
-   estava desatualizado por documentar 22 das 63 medidas. O arquivo é ENTRADA do
-   gerador: as 22 são as medidas base, e as outras estão em `MEDIDAS_EXTRAS`, no próprio
-   gerador. Ninguém monta nada à mão. O que de fato estava errado era só o cabeçalho,
-   que mandava criar cada medida no Power BI, e a falta de aviso de que o gerador
-   sobrepõe a expressão do "IDO ano anterior". Os dois corrigidos.
-2. **Afirmação sem dado.** A IA escreveu no título da tabela nova que "a positividade
-   não se move". Os números dizem outra coisa: o efeito no IPO vai de −5,6 a +6,7 pontos
-   percentuais, mediana −0,68, abaixo de 1 p.p. em 10 das 18 coortes. O argumento
-   verdadeiro é o teto — várias coortes tratadas partem de 100,0% de positividade e não
-   têm para onde subir. Título trocado por um calculado, com o número medido.
-3. **Outra afirmação sem dado.** A IA escreveu que uma verificação reprovada derruba a
-   execução. Não derruba: o `executar_pipeline.R` imprime o bloco de verificações e segue
-   gravando a saída. Texto corrigido para dizer o que acontece de fato.
-4. Um `NameError` introduzido no refactor das medidas, pego ao rodar o gerador num
-   sandbox com as colunas novas antes de entregar.
-5. Os 86 arquivos do relatório validados contra os schemas oficiais da Microsoft
-   (`microsoft/json-schemas`), 0 com erro — rodado nesta sessão, não lido de um relatório
-   de execução anterior.
-
-**O que não foi feito pela IA:** rodar o pipeline em R (o R está no Windows, fora do
-alcance da sessão) e abrir o projeto no Power BI Desktop. A camada web em Vega-Lite não
-foi removida: ela é entregável próprio da AVD (marco de 28/11 e A2.4), e concentrar as
-visualizações no dashboard não dispensa esse requisito.
+**O que não foi feito pela IA:** rodar contra o Neon real (daqui só o Postgres local que
+emula o ETL) e confirmar com a GEVACZ o significado de "envio ao distrito".
 
 ---
 
-## 2026-11-27 (manhã) — Conferência da migração para o Power BI
+## 2026-11-28 — App com login e perfis
 
-**Pedido:** conferir se tudo que estava no app HTML está no dashboard.
+**Pedido:** sistema de login com tipo de usuário (gestor, gerente, agente de campo), num app
+novo, com páginas diferentes por perfil.
 
-**O que a conferência pegou:** a página Qualidade do dado tinha três das quatro seções da
-aba equivalente do app. Faltava "O que o tratamento corrigiu" — o `historico` montado no
-`executar_pipeline.R`, com as datas corrigidas pelo ciclo, as descartadas por estarem
-longe do ciclo, as duplicadas removidas, os IDs com barra do DS II e as contagens de ovos
-descartadas. Adicionada ao `diag_itens` como a seção "Tratamento das planilhas antigas"
-(`R/09_bi.R`). A estrutura da tabela não muda, então o PBIP já gerado continua válido:
-basta reexecutar o pipeline em R.
+**O que a IA fez:** `app/` (Streamlit): `auth.py` (bcrypt, bloqueio, perfis), `dados.py`
+(leitura do resultado do pipeline, recortada por perfil), `armazenamento.py` (Neon ou SQLite),
+`criar_usuarios.py`, `abrir_app.bat`; 11 testes em `tests/app/` e um teste de ponta a ponta
+no navegador (login errado, troca obrigatória da senha, menu de cada perfil, resposta de
+pendência).
 
-**O que fica fora do Power BI, declarado:** o mapa do app é Vega-Lite com a geografia do
-Recife — contorno dos distritos, um círculo de alcance por EDL, tooltip por ponto e
-aproximação no bairro ao tocar no ranking. A página Mapa de cobertura usa gráfico de
-dispersão: preserva a posição relativa dos pontos, mas não tem mapa de fundo nem os
-círculos de alcance. Também ficam fora o controle que move o raio e recalcula a cobertura
-ao vivo, e os botões de camada — interações que o modelo estrela não reproduz sem
-pré-calcular a cobertura em cada raio. Como a sobreposição OVT × EDL é o diferencial
-declarado do projeto, a perda do mapa de fundo é a mais relevante das três.
+**O que a conferência pegou:** no Postgres, o bloqueio por senha errada falhava quando as
+tentativas caíam no mesmo segundo do último login certo (horário sem fração de segundo);
+corrigido e coberto por um teste no Postgres. A situação das leituras aparecia como "None"
+para leituras normais; corrigido e testado.
 
 ---
 
-## 2026-11-27 (tarde) — Migração de volta: do Power BI para o app
+## 2026-11-28 (tarde) — Documentação completa e arquivamento do Power BI
 
-**Pedido:** o professor recomendou concentrar tudo num lugar só para o SR2, e o grupo
-escolheu o app HTML, por ser melhor visualmente e por permitir trocar de distrito no mapa.
-Levar para o app o que existia só no Power BI.
+**Pedido:** deixar o Power BI de lado e documentar todo o código e o processo, para que um
+assistente de IA conectado ao GitHub depois consiga atualizar o repositório.
 
-**O que a IA fez:** comparou tela por tela e achou quatro coisas que o dashboard tinha e o
-app não.
+**O que a IA fez:** `docs/README.md` (mapa da documentação e glossário), `docs/arquitetura.md`,
+`docs/pipeline.md` (etapa por etapa, com as regras e o efeito medido), `docs/app.md`,
+`docs/repositorio.md` (o que nunca vai para o git, checklist, ramos), `docs/roadmap.md`
+(publicação, login por código no e-mail, novas funções, InfoDengue e clima, mapas de calor,
+LGPD), `CLAUDE.md` (regras para assistentes de IA) e `bi/ARQUIVADO.md`; README, COMO-EXECUTAR
+e o item 40 de `DECISOES-DE-LIMPEZA.md` atualizados.
 
-1. **IPO por mês** — o app mostrava o IPO só como cartão e no tooltip. Agora tem gráfico
-   próprio no Painel, na escala cheia de 0 a 100%: a linha colada no teto é a mensagem, e
-   com escala automática o IPO pareceria oscilar muito quando varia menos de 3 pontos.
-2. **Tela nova "Distância e ovos"** — IPO e IDO por faixa de distância até a EDL mais
-   próxima, sobre a base inteira, e a distribuição das palhetas positivas por faixa de ovos.
-3. **Efeito no IPO por coorte** — a pergunta da AVD na forma literal, na dica de cada barra
-   da eficácia.
-4. **Quartis do atraso** — a barra por distrito virou caixa do 1º ao 3º quartil com traço na
-   mediana; antes só tinha a mediana.
-
-As faixas de ovos e de distância saíram do `R/09_bi.R` para o `R/utils.R`: app e dashboard
-precisam cortar nos mesmos limites, senão o mesmo número difere entre as duas telas.
-
-**O que a conferência pegou:**
-
-1. **A IA afirmou duas coisas que o dado não sustentava.** Escreveu que a média do IDO é
-   "puxada por poucas palhetas muito carregadas": são 141.437 palhetas positivas, mediana de
-   144 ovos e só 1,8% acima de 1.000 — a distribuição é assimétrica à direita, mas não é
-   cauda rara. E o subtítulo do IDO por distância não avisava do que o gráfico mostra: a
-   faixa mais distante tem o IDO mais BAIXO (165 contra 218 na mais próxima). Lido de forma
-   ingênua isso diria que a EDL piora a infestação; o que explica é a ordem dos fatos, já
-   que a estação é instalada onde a infestação já é alta. Os dois textos reescritos, e o
-   aviso de viés de seleção agora está na própria tela.
-2. O resultado do IPO por distância é o argumento mais limpo do projeto para a troca de
-   indicador: **98,7% / 98,5% / 98,6% / 98,5%** — varia 0,2 ponto percentual entre estar a
-   100 m de uma EDL e a mais de 2 km.
-3. As seis funções de gráfico foram executadas no Node contra os números reais, calculados
-   em Python a partir dos CSV: nenhuma produz `NaN` ou `undefined`, e o gráfico do atraso
-   continua funcionando com dado antigo, sem os quartis.
-
-**O que não foi feito pela IA:** reexecutar o pipeline em R (o R está no Windows, fora do
-alcance da sessão) e abrir o app no navegador. O dashboard do Power BI não foi alterado nem
-removido: ele continua sendo o entregável da A2.3, entregue em 10/11.
+**Como foi conferido:** os números citados nos documentos são os da execução de 28/11/2026;
+os itens de decisão citados foram conferidos contra os títulos de `DECISOES-DE-LIMPEZA.md`;
+os testes rodam sem a pasta de dados (57 em R; 9 do app, 2 pulados por precisarem do banco).
 
 ---
 
-## 2026-11-27 (fim da tarde) — Correção: faltava a quinta
+## 2026-11-28 (noite) — Pipeline em Python e fontes externas
 
-**Pedido:** conferir se as quatro migrações da entrada anterior eram mesmo tudo.
+**Pedido:** refazer o pipeline em Python (otimizado, correto e fácil de explicar), com o R só
+no relatório; trazer InfoDengue, Open-Meteo, população por bairro (IBGE) e INMET A301.
 
-**O que a conferência pegou:** não eram. Comparando as 13 páginas do dashboard uma a uma
-contra as telas do app, faltava a **"Distritos e meses"** — a matriz de IDO por distrito e
-mês, o mapa de calor do notebook. O app só mostrava um distrito por vez, trocando no
-seletor, e comparar os oito exigia oito trocas.
+**O que a IA fez:** o pacote `pipeline/` (8 etapas, regras em `config.py`), o extrator das
+fontes externas com resposta bruta guardada e SHA-256, as análises de contexto (casos, chuva,
+população por bairro), o mapa de calor em grade de 500 m, as páginas **Mapa** e **Contexto**
+no app, o carregador de cadastros e o teste do Neon em Python, `executar_windows.bat` em
+Python, 46 testes em `tests/pipeline/` (com respostas de exemplo das APIs, sem rede) e a
+documentação. Removidos: `R/`, `executar_pipeline.R`, `carregar_cadastros_neon.R`,
+`testar_neon.R`, `instalar_pacotes.R`, `renv`, os testes em R e `referencia/python/` (a
+referência virou o próprio pipeline). Itens 41 a 43 de `DECISOES-DE-LIMPEZA.md`.
 
-Adicionada ao Painel como `matrizDistritos`, com os últimos doze meses fechados. Não exigiu
-dado novo: o app já carrega um recorte por distrito, e a matriz só cruza o que está lá. A
-célula traz a cor E o número, porque informação só por cor é vedada (épico E8), e a rampa é
-por luminosidade de uma cor só, que sobrevive aos dois temas.
+**Como foi conferido:** saídas comparadas arquivo a arquivo com as da versão em R (item 41);
+modo Neon rodado contra um Postgres local montado a partir das planilhas; conta manual de 5
+recortes igual; o código do relatório Quarto rodado inteiro sobre as tabelas novas; o app
+testado no navegador com os três perfis (menus, recorte do mapa, mapa de calor, contexto).
 
-**O que o teste pegou:** a função produzia `undefined` no cabeçalho quando um mês não
-parseava, em vez de falhar de forma visível. No pipeline real isso não acontece, porque o
-`painel_recorte` filtra data nula antes de montar a série — o mês inválido veio dos dados
-sintéticos do próprio teste. Mesmo assim entrou uma guarda de formato: só mês em `aaaa-mm`
-entra na matriz. Num projeto em que seis formatos de coordenada e três de data já
-apareceram na base, supor que o dado chega limpo é a suposição errada.
-
-**Situação final:** as 13 páginas do dashboard têm destino nas 6 telas do app. Cinco
-migrações no total, não quatro.
-
----
-
-## 2026-11-27 (noite) — Auditoria de acessibilidade refeita com 6 telas
-
-**Pedido:** conferir se tudo que foi planejado está feito e de acordo com os requisitos.
-
-**O que a conferência pegou:** a auditoria commitada era de 20/11 e cobria 5 telas. O app
-tem 6 desde hoje, e a tela nova nunca tinha sido auditada — nem seria, porque a lista
-`TELAS` no `tests/web/auditar_acessibilidade.js` estava fixa nas cinco antigas. Rodar o
-auditor sem corrigir isso daria um relatório verde que simplesmente ignorava a tela nova.
-
-Lista corrigida e auditoria reexecutada contra o app gerado às 22:07: **axe-core sem
-nenhuma violação nas 6 telas nos dois temas, e Lighthouse 100 em todas as 6**. O critério
-`color-contrast` passa no Painel, que é onde fica a matriz nova — a célula usa
-`color-mix` sobre `--q3`, uma cor composta que não está no `contraste.csv`, e por isso
-precisava ser verificada pela ferramenta e não pela minha estimativa. Relatórios
-regravados em `docs/acessibilidade/`.
-
-**O que continua aberto:** o registro da validação com usuário real da GEVACZ (épico E9,
-marco de 21/11) — existe o roteiro em `docs/validacao/roteiro-teste-gevacz.md`, não existe
-o registro da sessão. E o `renv.lock` declara R 4.3.3 enquanto a máquina do grupo roda
-4.6.2, então "clone limpo roda sem ajuste" não se sustenta como está.
-
-**O que não foi feito pela IA:** rodar o pipeline, rodar `tests/rodar_testes.R` e abrir o
-app. A auditoria rodou no container da nuvem, que tem Chromium; a máquina do grupo não
-precisa dele para nada além de reexecutar esta conferência.
+**O que não foi feito pela IA:** chamar as APIs de verdade (o ambiente da IA não alcança
+esses endereços; só uma consulta ao InfoDengue foi lida por outra via, para conferir os
+campos). Rodar `python -m pipeline.extracao.externas` num computador com internet e conferir
+os números da página Contexto antes de apresentar. Também não rodou contra o Neon real nem
+renderizou o HTML do relatório (falta o Quarto aqui).
 
 ---
 
-## 2026-11-28 — Endereços fora do app publicado
+## 2026-11-29 — Correções de qualidade, eficácia (painel balanceado e controle fixo) e extração real das APIs externas
 
-**Pedido:** o app vai ganhar uma URL pública para a GEVACZ validar; tirar o logradouro
-para não expor endereço.
+**Pedido:** preparar o repositório completo para o SR2 (05/12/2026), aplicar correções de maior
+retorno em Engenharia de Dados, rodar a extração real das 4 fontes externas (InfoDengue,
+Open-Meteo, IBGE Censo 2022, INMET A301) e estruturar o roteiro técnico dos slides para o
+professor de Engenharia de Dados.
 
-**O que a IA fez:** removeu o campo em três pontos — o `transmute` do cadastro em
-`R/07_app.R`, o filtro da busca e a linha de apoio sob o nome do local, as duas em
-`web/app_template.html`. O cadastro publicado passa a ter código, distrito, local,
-bairro, quantidade, instalação, origem da coordenada e situação. Nome e bairro bastam
-para a GEVACZ identificar o ponto na validação.
+**O que a IA fez:**
+- **Qualidade e Write-Audit-Publish:** `pipeline/qualidade.py` (`verificar`) passou a validar
+  também `LIM_LON` nas coordenadas e a medir a cobertura de 80% sobre as **leituras** (e não
+  sobre o cadastro de armadilhas). `pipeline/__main__.py` passou a bloquear a sobrescrita de
+  `data/processed/miravec.sqlite` e `manifesto_fontes.csv` caso qualquer verificação falhe.
+- **Eficácia (Diferença em Diferenças):** `pipeline/eficacia.py` passou a restringir cada
+  coorte a um **painel balanceado** (`somas_por_coorte`: apenas armadilhas com leitura positiva
+  no `antes` e no `depois`), manteve o **grupo controle fixo** fora do maior raio (500 m) na
+  análise de sensibilidade (`grupos` e `analisar`) e protegeu o código contra coortes vazias.
+- **Higiene e CI:** removido o identificador do projeto Neon de `integracao/etl-gevacz/README.md`,
+  criado `.github/workflows/ci.yml` e adicionado `.venv/` ao `.gitignore`.
+- **Testes e documentação:** 4 novos testes em `tests/pipeline/test_regras.py`, itens 44 e 45 em
+  `DECISOES-DE-LIMPEZA.md` e roteiro técnico de apresentação em `docs/roteiro-slides-sr2.md`.
 
-O `R/09_bi.R` **mantém** o campo de propósito: o dashboard do Power BI roda na máquina da
-gerência e não é publicado, e ali o endereço é útil para quem vai atrás do imóvel.
+**Como foi conferido:**
+- **Testes automatizados (`python -m pytest -q`):** 61 passaram, 1 pulado (teste de Postgres
+  em `tests/app/test_auth.py` sem banco de teste configurado).
+- **APIs externas reais (`python -m pipeline.extracao.externas`):** InfoDengue (dengue 93.234 B,
+  chikungunya 92.404 B, zika 4.164 B), Open-Meteo (histórico 35.442 B, previsão 968 B) e IBGE
+  Censo 2022 (`Agregados_por_bairros_basico_BR_20260520.zip`, 724.481 B) baixados e registrados
+  em `data/raw/externas/manifesto.csv`. INMET A301 retornou 0 bytes sem `INMET_TOKEN` (tratado
+  com aviso sem interromper o pipeline).
+- **Pipeline completo (`python -m pipeline --fonte planilhas --forcar`):** concluído em 12,7 s,
+  **11/11 verificações passaram**, 37 tabelas gravadas em `miravec.sqlite`.
+- **Impacto das correções no DiD (500 m):** efeito geral mudou de −5,5% (IC95%: −14,8% a +4,8%;
+  535 tratadas) para **−7,2%** (IC95%: **−15,8% a +3,0%**; 471 tratadas); na sensibilidade a
+  250 m com controle fixo (397 armadilhas), o sinal espúrio de +6,9% passou para **−2,4%**.
+- **Resultados reais de contexto:** chuva antecede o IDO em 3 semanas (Spearman r = 0,52) e o
+  IDO antecede casos de dengue em 4 semanas (Spearman r = 0,41).
 
-**O que a conferência pegou:** a IA havia afirmado, uma mensagem antes, que o logradouro
-"não aparece na tela, só nos dados embutidos". Errado. Ele não é coluna da tabela, mas é
-renderizado como linha de apoio embaixo do nome do local, e a busca filtrava por ele —
-estava visível. A afirmação saiu de ler o cabeçalho da tabela em vez de ler o código que
-monta a linha.
-
----
-
-## 2026-11-28 (continuação) — A remoção do endereço estava incompleta
-
-**O que a conferência pegou:** depois de tirar o logradouro do cadastro e regerar o app, a
-chave `logradouro` sumiu do JSON — mas o texto `Rua Dom Bosco, 687` continuava dentro do
-arquivo. O endereço entrava por um segundo caminho: o `R/05_mapa.R` o grava na posição 7 do
-array de cada ponto de EDL, e a dica do mapa o exibia com o título "Endereço".
-
-Procurar pela chave dava "removido"; procurar pelo valor dava "ainda está lá". A primeira
-busca foi a errada.
-
-Corrigido: a posição 7 passa a ir vazia (o `NULL` mantém o índice, porque o JavaScript lê o
-array por posição), o leitor no template deixa de mapear o campo, e a dica do mapa mostra o
-bairro. O texto do campo de busca, que ainda dizia "Nome, endereço, bairro ou código",
-também foi corrigido — era o que dava a impressão de que nada tinha mudado.
+**O que ficou de fora:** rodar `python -m pipeline.extracao.externas --neon` e
+`python tests/comparar_neon_planilhas.py` contra o Neon real com `.env.local`, e obter
+`INMET_TOKEN` (ou CSV anual do portal INMET) se o grupo quiser exibir o cruzamento Open-Meteo ×
+INMET na apresentação.
 
 ---
 

@@ -1,0 +1,13 @@
+# Configuracao do app (app/miravec_app.py). Rode o app a partir da pasta do projeto.
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#2A78D6"
+textColor = "#1B2420"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5F2"

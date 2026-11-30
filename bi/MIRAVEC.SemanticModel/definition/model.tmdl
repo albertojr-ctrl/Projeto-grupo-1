@@ -9,7 +9,7 @@ model Model
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["PastaDados", "fato_leituras", "dim_calendario", "dim_armadilha", "dim_distrito", "dim_edl", "pontos_mapa", "eficacia_coortes", "eficacia_sensibilidade", "diag_itens", "diag_verificacoes"]
+annotation PBI_QueryOrder = ["PastaDados", "fato_leituras", "dim_calendario", "dim_armadilha", "dim_distrito", "dim_edl", "pontos_mapa", "eficacia_coortes", "eficacia_sensibilidade"]
 
 ref table fato_leituras
 ref table dim_calendario
@@ -19,6 +19,4 @@ ref table dim_edl
 ref table pontos_mapa
 ref table eficacia_coortes
 ref table eficacia_sensibilidade
-ref table diag_itens
-ref table diag_verificacoes
 ref table _Medidas

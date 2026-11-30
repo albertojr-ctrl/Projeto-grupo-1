@@ -30,33 +30,12 @@ ok  definition/pages/6af0d11e130ff2115780/visuals/5f7041f899ad4d76cb37/visual.js
 ok  definition/pages/6af0d11e130ff2115780/visuals/71d8b9398fb13c82dc77/visual.json
 ok  definition/pages/6af0d11e130ff2115780/visuals/eb056a76400dc0396722/visual.json
 ok  definition/pages/6af0d11e130ff2115780/visuals/f2a90f74cc7665836a0f/visual.json
-ok  definition/pages/7e8507238ae6098e6ed2/page.json
-ok  definition/pages/7e8507238ae6098e6ed2/visuals/0142c592d19e18d3065c/visual.json
-ok  definition/pages/7e8507238ae6098e6ed2/visuals/168a375f0438f602b4bf/visual.json
-ok  definition/pages/7e8507238ae6098e6ed2/visuals/434b89a15e775a2e4f8a/visual.json
-ok  definition/pages/7e8507238ae6098e6ed2/visuals/b0a49335c8c2c13d2424/visual.json
-ok  definition/pages/811e226ad223b464b114/page.json
-ok  definition/pages/811e226ad223b464b114/visuals/63adcba7243d988fa424/visual.json
-ok  definition/pages/811e226ad223b464b114/visuals/7138d66ae5a8c6c5d3f7/visual.json
-ok  definition/pages/811e226ad223b464b114/visuals/92497fbb280e36968aca/visual.json
-ok  definition/pages/811e226ad223b464b114/visuals/a1220d5e3c1df4940852/visual.json
-ok  definition/pages/811e226ad223b464b114/visuals/db2eb01ec5e1cd756754/visual.json
-ok  definition/pages/811e226ad223b464b114/visuals/f48eefb4987935463797/visual.json
 ok  definition/pages/8dfa9b986e6135214e4d/page.json
 ok  definition/pages/8dfa9b986e6135214e4d/visuals/2a56467b4a3d1f9067cb/visual.json
 ok  definition/pages/8dfa9b986e6135214e4d/visuals/4430439249a2c4e00078/visual.json
 ok  definition/pages/8dfa9b986e6135214e4d/visuals/5abecd355054aa56188e/visual.json
 ok  definition/pages/8dfa9b986e6135214e4d/visuals/8a247620ed7e491f5d80/visual.json
 ok  definition/pages/8dfa9b986e6135214e4d/visuals/a967f8475352f80a8835/visual.json
-ok  definition/pages/975e625fbc261462699f/page.json
-ok  definition/pages/975e625fbc261462699f/visuals/09ec36e170bcd0d0e4c4/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/0e5654cc5ccd3b6c9b12/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/210a81cb8afeba11ea83/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/47ef00bb45bde5c5f734/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/983a017219824cbd2188/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/bae3019141d1e551c673/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/de0daab277d60bf36aaa/visual.json
-ok  definition/pages/975e625fbc261462699f/visuals/e04a929aa7f66993cfc1/visual.json
 ok  definition/pages/a7fd33f1a096bf0b97b7/page.json
 ok  definition/pages/a7fd33f1a096bf0b97b7/visuals/1f2c6ee0b0791d5e7edc/visual.json
 ok  definition/pages/a7fd33f1a096bf0b97b7/visuals/4fbf58592a461718390d/visual.json
@@ -66,7 +45,6 @@ ok  definition/pages/a7fd33f1a096bf0b97b7/visuals/de2639b1e299d96f6195/visual.js
 ok  definition/pages/cef15bae0744745145ed/page.json
 ok  definition/pages/cef15bae0744745145ed/visuals/1e7ae9f08191316d4ca3/visual.json
 ok  definition/pages/cef15bae0744745145ed/visuals/69177b353f0839e0a76e/visual.json
-ok  definition/pages/cef15bae0744745145ed/visuals/961031a4a3031028b1f5/visual.json
 ok  definition/pages/cef15bae0744745145ed/visuals/99ff25ffacd988d906ec/visual.json
 ok  definition/pages/cef15bae0744745145ed/visuals/9d297a0fbd5f20a71c5a/visual.json
 ok  definition/pages/cef15bae0744745145ed/visuals/d340bb9ca746abf6096f/visual.json
@@ -92,4 +70,4 @@ ok  definition/pages/pages.json
 ok  definition/report.json
 ok  definition/version.json
 
-91 arquivos com schema, 0 com erro
+69 arquivos com schema, 0 com erro

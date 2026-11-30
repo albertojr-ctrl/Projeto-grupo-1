@@ -1,9 +1,7 @@
 // medidas.dax -------------------------------------------------------------
-// Medidas base do dashboard MIRAVEC. ESTE ARQUIVO É ENTRADA DO GERADOR:
-// bi/gerar_pbip.py o lê e o escreve dentro do modelo, junto com as medidas
-// das páginas que estão em MEDIDAS_EXTRAS, no próprio gerador. Não se monta
-// nada à mão. A lista completa de todas as medidas, como elas de fato ficam
-// no modelo, é gravada em bi/medidas-no-modelo.dax a cada geração.
+// Medidas do dashboard MIRAVEC no Power BI. Crie cada uma numa tabela de
+// medidas vazia chamada "_Medidas" (Página Inicial > Inserir dados > OK, e
+// depois Nova medida). Copie o nome antes do "=" e a expressão depois dele.
 //
 // Regras (épico "Dashboard de BI" do backlog):
 //   1. Toda medida é EXPLÍCITA: nenhum campo é somado arrastando a coluna.
@@ -63,9 +61,7 @@ DIVIDE ( [Examinadas], [Leituras] )
 // tabela > Marcar como tabela de datas > coluna "data").
 
 // IDO do mesmo período um ano antes. Em relação a: positivas do mesmo
-// recorte deslocado 12 meses. A expressão que vale no modelo é a do gerador
-// (IDO_ANO_ANTERIOR em bi/gerar_pbip.py): esta aqui compara 2025 inteiro com um
-// 2026 ainda no meio.
+// recorte deslocado 12 meses.
 IDO ano anterior =
 CALCULATE ( [IDO], SAMEPERIODLASTYEAR ( dim_calendario[data] ) )
 
@@ -116,13 +112,10 @@ CALCULATE ( SUM ( dim_edl[qt_edl] ), dim_edl[status] = "ativa" )
 // INATIVA dim_calendario[data] -> dim_edl[data_instalacao].
 // Em relação a: locais ativos com data conhecida (204 de 379).
 EDLs instaladas até a data =
-VAR UltimoDia = MAX ( dim_calendario[data] )
-RETURN
 CALCULATE (
     SUM ( dim_edl[qt_edl] ),
     dim_edl[status] = "ativa",
-    dim_calendario[data] <= UltimoDia,
-    ALL ( dim_calendario ),
+    FILTER ( ALL ( dim_calendario[data] ), dim_calendario[data] <= MAX ( dim_calendario[data] ) ),
     USERELATIONSHIP ( dim_calendario[data], dim_edl[data_instalacao] )
 )
 

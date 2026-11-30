@@ -56,6 +56,11 @@ edl  <- read_csv(file.path(P, "pontos_edl.csv"), show_col_types = FALSE)
 coortes <- read_csv(file.path(P, "eficacia_coortes.csv"), show_col_types = FALSE)
 sens <- read_csv(file.path(P, "eficacia_sensibilidade.csv"), show_col_types = FALSE)
 resumo <- read_csv(file.path(P, "eficacia_resumo.csv"), show_col_types = FALSE)
+placebo <- read_csv(file.path(P, "eficacia_placebo.csv"), show_col_types = FALSE)
+persist <- read_csv(file.path(P, "persistencia_pontos_quentes.csv"), show_col_types = FALSE)
+pend <- read_csv(file.path(P, "pendencias_leituras.csv"), show_col_types = FALSE)
+# percentual com sinal e virgula: +5,8%, -5,5%
+sinal <- function(x) paste0(ifelse(x > 0, "+", "\u2212"), formatC(abs(100 * x), format = "f", digits = 1, decimal.mark = ","), "%")
 ranking <- read_csv(file.path(P, "mapa", "prioridade_bairros.csv"), show_col_types = FALSE)
 bairros <- st_read(file.path(P, "mapa", "bairros.geojson"), quiet = TRUE)
 conf_manual <- read_csv(file.path(P, "conferencia_manual_indices.csv"), show_col_types = FALSE)
@@ -91,7 +96,7 @@ n_leit <- nrow(tidy); n_arm <- n_distinct(tidy$id_ovt)
 `r format(min(tidy$dt_coleta, na.rm = TRUE), "%d/%m/%Y")` a `r format(fim, "%d/%m/%Y")`
 (2024 e 2025 nas planilhas antigas por distrito, 2026 na planilha geral), e o cadastro
 unificado de `r num(sum(edl$status == "ativa"))` locais com `r num(sum(edl$qt_edl[edl$status == "ativa"], na.rm = TRUE))`
-EDLs. Tudo sai do pipeline em R (`executar_pipeline.R`), lido das planilhas da GEVACZ ou do
+EDLs. Tudo sai do pipeline em Python (`python -m pipeline`), lido das planilhas da GEVACZ ou do
 banco Neon onde o ETL-GEVACZ grava as leituras.
 
 **Definições** (Nota Técnica nº 3/2025): **IPO** = armadilhas positivas ÷ armadilhas
@@ -263,8 +268,16 @@ Não há uma região da cidade que concentre a infestação: o quintil de IDO ma
 (`r paste(head(top_q$bairro[order(-top_q$ido)], 4), collapse = ", ")` e outros) se espalha
 pelo norte, pelo oeste e pelo sul. E `r sum(top_q$pct_coberta >= 50)` desses
 `r nrow(top_q)` bairros já têm a maioria das armadilhas a até 500 m de uma EDL. A leitura
-bairro a bairro está no ranking "Onde instalar primeiro" do app. A sobreposição das duas camadas, que a GEVACZ hoje
+bairro a bairro está no ranking "Onde instalar primeiro". A sobreposição das duas camadas, que a GEVACZ hoje
 faz a olho (Causa 3 da problemática), é o que o MIRAVEC automatiza.
+
+**O lugar quente se repete.** Das `r num(persist$quentes_agora)` armadilhas no quartil mais
+alto do IDO nos últimos 90 dias, `r persist$pct_ja_eram_quentes`% já estavam no quartil mais
+alto na mesma época do ano anterior; ao acaso seriam 25%. A correlação de postos entre o IDO
+de cada armadilha nos dois anos é de `r format(persist$correlacao_spearman_ido, decimal.mark = ",", nsmall = 2)`, e
+`r persist$bairros_top10_nos_dois_anos` dos 10 primeiros bairros do ranking se repetem
+(`r gsub(";", ",", sub(";([^;]*)$", " e\\1", stringr::str_to_title(persist$bairros_top10_repetidos)))`). O ranking aponta lugares
+estruturais, e não o pico de um ciclo: instalar ali não é perseguir um surto que já passou.
 
 | Ficha | |
 |---|---|
@@ -346,6 +359,15 @@ maior, é `r num1(100 * sens$efeito_ido[sens$raio_m == 250])`%. Na positividade 
 a mesma: a variação média do IPO nas coortes é de
 `r num1(weighted.mean(co$efeito_ipo_pp, co$armadilhas_tratadas))` ponto percentual.
 
+**Teste placebo.** A mesma conta, com os mesmos grupos, feita um ano antes de cada
+instalação, quando as armadilhas "tratadas" ainda não tinham EDL nenhuma, deveria dar zero.
+Deu `r sinal(placebo$efeito_ido)` (IC 95% de `r sinal(placebo$ic95_inf)` a
+`r sinal(placebo$ic95_sup)`, `r placebo$n_coortes` das `r placebo$n_coortes_principal`
+datas). As áreas que receberam EDL não tinham, antes dela, uma tendência própria que
+explicasse o resultado. A direção é a esperada (antes da EDL `r sinal(placebo$efeito_ido)`,
+depois `r sinal(resumo$efeito_ido)`), mas os dois intervalos ainda incluem o zero: falta
+tempo de acompanhamento, não método.
+
 | Ficha | |
 |---|---|
 | Tarefa analítica | Comparar estimativas com um valor de referência (zero) e entre si |
@@ -400,10 +422,14 @@ conf_manual |> transmute(Recorte = paste0(bairro, ", ", ano, ", ciclo ", ciclo),
   knitr::kable(align = "lrrrrrrc")
 ```
 
-2. **Implementação independente em Python** (`referencia/python/`): 31 métricas iguais,
-   inclusive as 121.058 leituras de 2024 e 2025 uma a uma.
-3. **Neon contra as planilhas** (`tests/comparar_neon_planilhas.R`): 152.512 de 152.513
-   leituras iguais.
+2. **Duas implementações**: o pipeline foi escrito primeiro em R e reescrito em Python em
+   28/11/2026. As duas versões deram as mesmas tabelas, arquivo por arquivo (leituras,
+   índices, cobertura, ranking, coortes, auditoria); só os intervalos do bootstrap mudam na
+   terceira casa, porque o sorteio aleatório é outro.
+3. **Neon contra as planilhas** (`tests/comparar_neon_planilhas.py`): 152.512 de 152.513
+   leituras iguais em contagem, data de coleta e bairro. Rodando o pipeline inteiro só do
+   banco, sem a pasta de planilhas, todas as saídas saem iguais, menos as duas leituras que o
+   ETL grava diferente (uma contagem e uma data de digitação).
 
 A amostra da GEVACZ calculada pela própria equipe (critério do backlog) ainda não foi
 recebida; quando chegar, entra como quarta conferência.
@@ -422,6 +448,10 @@ recebida; quando chegar, entra como quarta conferência.
   que só existem nos anos antigos ficam sem coordenada e fora dos gráficos espaciais.
 - **Regras ainda não confirmadas pela GEVACZ:** o fator ×100 do IDO, o tratamento da
   ovitrampa seca e o ciclo da palheta recuperada (código REC, 5.709 leituras).
+- **`r num(nrow(pend))` leituras para a GEVACZ conferir na origem**
+  (`data/processed/pendencias_leituras.csv`): datas do processo anteriores à coleta, que o
+  pipeline descarta, situação "fechada" ou "extraviada" com contagem de ovos, envio ao
+  distrito antes da coleta e contagens acima de 3.000 ovos.
 
 ## Verificação da IA
 
@@ -434,7 +464,7 @@ SR1 e dos documentos da GEVACZ. O registro datado está em `REGISTRO-IA.md`.
 - Cada número do relatório é calculado no momento da renderização, a partir das tabelas do
   pipeline; nenhum é digitado à mão.
 - O pipeline é conferido por uma segunda implementação escrita à parte (Python, 31
-  métricas), por 46 testes unitários das regras de limpeza e por 11 verificações que rodam
+  métricas), por 57 testes unitários das regras de limpeza e por 11 verificações que rodam
   a cada execução.
 - A conta manual da amostra acima foi feita sem usar o código gerado.
 - Os títulos dos gráficos afirmam conclusões; cada uma foi conferida contra o número
@@ -448,6 +478,6 @@ perdidas no ETL. A lista completa está em `REGISTRO-IA.md` e em `DECISOES-DE-LI
 
 ---
 
-*Reproduzir:* `Rscript executar_pipeline.R`, depois `python tests/conferencia_manual_indices.py`
+*Reproduzir:* `python -m pipeline`, depois `python tests/conferencia_manual_indices.py`
 e `quarto render reports/relatorio-eda.qmd`. O HTML gerado fica em
 `reports/relatorio-eda.html`.
