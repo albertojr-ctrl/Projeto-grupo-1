@@ -49,26 +49,17 @@ table eficacia_coortes
 
 		annotation SummarizationSetBy = User
 
-	column efeito_ipo_pp
-		dataType: double
-		isHidden
-		lineageTag: d73944de-49f2-5343-8a04-361baf1fd6f0
-		summarizeBy: none
-		sourceColumn: efeito_ipo_pp
-
-		annotation SummarizationSetBy = User
-
 	partition eficacia_coortes = m
 		mode: import
 		source =
 				let
 				    Fonte = Csv.Document(File.Contents(PastaDados & "\eficacia_coortes.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
-				    Colunas = Table.SelectColumns(Cabecalho, {"coorte", "armadilhas_tratadas", "variacao_tratadas", "variacao_controle", "efeito_ido", "efeito_ipo_pp"}),
+				    Colunas = Table.SelectColumns(Cabecalho, {"coorte", "armadilhas_tratadas", "variacao_tratadas", "variacao_controle", "efeito_ido"}),
 				    // celula vazia do CSV vira nulo antes da troca de tipo
 				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
 				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
-				    Tipos = Table.TransformColumnTypes(Vazios, {{"coorte", type date}, {"armadilhas_tratadas", Int64.Type}, {"variacao_tratadas", type number}, {"variacao_controle", type number}, {"efeito_ido", type number}, {"efeito_ipo_pp", type number}}, "en-US")
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"coorte", type date}, {"armadilhas_tratadas", Int64.Type}, {"variacao_tratadas", type number}, {"variacao_controle", type number}, {"efeito_ido", type number}}, "en-US")
 				in
 				    Tipos
 

@@ -35,27 +35,11 @@ table dim_edl
 
 		annotation SummarizationSetBy = User
 
-	column categoria
-		dataType: string
-		lineageTag: 4b0f4601-5e2c-551d-9f1d-7d601b121c42
-		summarizeBy: none
-		sourceColumn: categoria
-
-		annotation SummarizationSetBy = User
-
 	column tipo
 		dataType: string
 		lineageTag: fe1e17d3-f256-5af0-93de-5e5487e403ff
 		summarizeBy: none
 		sourceColumn: tipo
-
-		annotation SummarizationSetBy = User
-
-	column logradouro
-		dataType: string
-		lineageTag: fb91af3b-8dc0-58df-b23d-fd43e4876da0
-		summarizeBy: none
-		sourceColumn: logradouro
 
 		annotation SummarizationSetBy = User
 
@@ -130,11 +114,11 @@ table dim_edl
 				let
 				    Fonte = Csv.Document(File.Contents(PastaDados & "\dim_edl.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Cabecalho = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
-				    Colunas = Table.SelectColumns(Cabecalho, {"id_edl", "ds", "bairro", "nome", "categoria", "tipo", "logradouro", "qt_edl", "lat", "lon", "data_instalacao", "precisao_data", "status", "coordenada"}),
+				    Colunas = Table.SelectColumns(Cabecalho, {"id_edl", "ds", "bairro", "nome", "tipo", "qt_edl", "lat", "lon", "data_instalacao", "precisao_data", "status", "coordenada"}),
 				    // celula vazia do CSV vira nulo antes da troca de tipo
 				    Vazios = Table.TransformColumns(Colunas, {}, each if _ = "" then null else _),
 				    // en-US: o CSV usa ponto decimal e datas ISO, qualquer que seja o idioma do Windows
-				    Tipos = Table.TransformColumnTypes(Vazios, {{"id_edl", type text}, {"ds", type text}, {"bairro", type text}, {"nome", type text}, {"categoria", type text}, {"tipo", type text}, {"logradouro", type text}, {"qt_edl", Int64.Type}, {"lat", type number}, {"lon", type number}, {"data_instalacao", type date}, {"precisao_data", type text}, {"status", type text}, {"coordenada", type text}}, "en-US")
+				    Tipos = Table.TransformColumnTypes(Vazios, {{"id_edl", type text}, {"ds", type text}, {"bairro", type text}, {"nome", type text}, {"tipo", type text}, {"qt_edl", Int64.Type}, {"lat", type number}, {"lon", type number}, {"data_instalacao", type date}, {"precisao_data", type text}, {"status", type text}, {"coordenada", type text}}, "en-US")
 				in
 				    Tipos
 

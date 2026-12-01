@@ -3,11 +3,12 @@
 Le as celulas direto das planilhas brutas, sem nenhuma funcao do pipeline,
 lista os ovos de cada armadilha de uma amostra e faz a conta como se faz a
 mao: IPO = positivas / examinadas x 100; IDO = ovos / positivas. Depois
-compara com o que o pipeline em R gravou em data/processed/leituras_tidy.csv.
+compara com o que o pipeline (python -m pipeline) gravou em data/processed/leituras_tidy.csv.
 
     python tests/conferencia_manual_indices.py
 
-Saida: data/processed/conferencia_manual_indices.csv e o detalhe na tela.
+Saida: data/processed/conferencia_manual_indices.csv (por recorte),
+conferencia_manual_indices_resumo.csv (para a aba Qualidade da pagina) e o detalhe na tela.
 """
 from pathlib import Path
 import csv
@@ -89,4 +90,7 @@ for l in linhas:
 
 with open(RAIZ / "data" / "processed" / "conferencia_manual_indices.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=list(saida[0])); w.writeheader(); w.writerows(saida)
+with open(RAIZ / "data" / "processed" / "conferencia_manual_indices_resumo.csv", "w", newline="", encoding="utf-8") as f:
+    import datetime
+    f.write(f"iguais,metricas,data\n{sum(s['igual'] for s in saida)},{len(saida)},{datetime.date.today()}\n")
 print(f"\n{sum(s['igual'] for s in saida)} de {len(saida)} recortes iguais.")

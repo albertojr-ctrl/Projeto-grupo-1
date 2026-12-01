@@ -1,6 +1,6 @@
 # Auditoria de acessibilidade do app MIRAVEC
 
-Gerado por `tests/web/auditar_acessibilidade.js` em 2026-11-28.
+Gerado por `tests/web/auditar_acessibilidade.js` em 2026-11-20.
 
 ## axe-core (WCAG 2.2, níveis A e AA)
 
@@ -8,13 +8,11 @@ Gerado por `tests/web/auditar_acessibilidade.js` em 2026-11-28.
 |---|---|---|
 | painel (claro) | nenhuma | 27 |
 | mapa (claro) | nenhuma | 29 |
-| distancia (claro) | nenhuma | 23 |
 | eficacia (claro) | nenhuma | 25 |
 | cadastro (claro) | nenhuma | 27 |
 | qualidade (claro) | nenhuma | 24 |
 | painel (escuro) | nenhuma | 27 |
 | mapa (escuro) | nenhuma | 29 |
-| distancia (escuro) | nenhuma | 23 |
 | eficacia (escuro) | nenhuma | 25 |
 | cadastro (escuro) | nenhuma | 27 |
 | qualidade (escuro) | nenhuma | 24 |
@@ -25,7 +23,6 @@ Gerado por `tests/web/auditar_acessibilidade.js` em 2026-11-28.
 |---|---|---|
 | painel | 100 | nenhuma |
 | mapa | 100 | nenhuma |
-| distancia | 100 | nenhuma |
 | eficacia | 100 | nenhuma |
 | cadastro | 100 | nenhuma |
 | qualidade | 100 | nenhuma |

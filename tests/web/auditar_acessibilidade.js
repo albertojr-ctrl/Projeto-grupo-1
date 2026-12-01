@@ -14,7 +14,7 @@ const http = require("http"), fs = require("fs"), path = require("path");
 
 const RAIZ = path.resolve(__dirname, "..", "..");
 const SAIDA = path.join(RAIZ, "docs", "acessibilidade");
-const TELAS = ["painel", "mapa", "distancia", "eficacia", "cadastro", "qualidade"];
+const TELAS = ["painel", "mapa", "eficacia", "cadastro", "qualidade"];
 const LIBS = {
   "/vega.min.js": "vega/build/vega.min.js",
   "/vega-lite.min.js": "vega-lite/build/vega-lite.min.js",

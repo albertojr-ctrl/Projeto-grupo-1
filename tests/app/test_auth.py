@@ -1,0 +1,138 @@
+"""Testes do login e dos perfis do app.  Rodar: python -m pytest tests/app -q"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "app"))
+
+import auth  # noqa: E402
+import dados  # noqa: E402
+from armazenamento import Armazenamento  # noqa: E402
+
+
+@pytest.fixture
+def banco(tmp_path):
+    return Armazenamento(url="", caminho_sqlite=tmp_path / "app.sqlite")
+
+
+def test_senha_guardada_so_como_hash(banco):
+    auth.criar_usuario(banco, "a@x.org", "Ana", "gestor", senha="segredo123")
+    r = banco.consultar("SELECT senha_hash FROM miravec_usuarios")[0]
+    assert "segredo123" not in r["senha_hash"] and r["senha_hash"].startswith("$2b$12$")
+
+
+def test_login_certo_errado_e_email_inexistente(banco):
+    auth.criar_usuario(banco, "Ana@X.org ", "Ana", "gestor", senha="segredo123")
+    u = auth.entrar(banco, "ana@x.org", "segredo123")
+    assert u.perfil == "gestor" and u.trocar_senha
+    with pytest.raises(auth.ErroLogin) as e1:
+        auth.entrar(banco, "ana@x.org", "errada123")
+    with pytest.raises(auth.ErroLogin) as e2:
+        auth.entrar(banco, "ninguem@x.org", "errada123")
+    assert str(e1.value) == str(e2.value)          # nao revela quem tem conta
+
+
+def test_bloqueio_depois_de_cinco_falhas(banco):
+    auth.criar_usuario(banco, "a@x.org", "Ana", "gestor", senha="segredo123")
+    for _ in range(auth.TENTATIVAS_MAX):
+        with pytest.raises(auth.ErroLogin):
+            auth.entrar(banco, "a@x.org", "errada123")
+    with pytest.raises(auth.ErroLogin, match="Muitas tentativas"):
+        auth.entrar(banco, "a@x.org", "segredo123")   # nem a senha certa entra
+
+
+def test_usuario_desativado_nao_entra_e_cai_da_sessao(banco):
+    auth.criar_usuario(banco, "a@x.org", "Ana", "agente", bairros=["BOA VIAGEM"], senha="segredo123")
+    auth.definir_ativo(banco, "a@x.org", False)
+    with pytest.raises(auth.ErroLogin):
+        auth.entrar(banco, "a@x.org", "segredo123")
+    assert auth.recarregar(banco, "a@x.org") is None
+
+
+def test_troca_de_senha(banco):
+    auth.criar_usuario(banco, "a@x.org", "Ana", "gestor", senha="provisoria1")
+    with pytest.raises(auth.ErroLogin):
+        auth.trocar_senha(banco, "a@x.org", "provisoria1", "curta")
+    with pytest.raises(auth.ErroLogin):
+        auth.trocar_senha(banco, "a@x.org", "errada", "minhaSenha9")
+    auth.trocar_senha(banco, "a@x.org", "provisoria1", "minhaSenha9")
+    u = auth.entrar(banco, "a@x.org", "minhaSenha9")
+    assert not u.trocar_senha
+
+
+def test_regras_de_cada_perfil(banco):
+    with pytest.raises(ValueError):
+        auth.criar_usuario(banco, "g@x.org", "Gil", "gerente_ds")            # sem distrito
+    with pytest.raises(ValueError):
+        auth.criar_usuario(banco, "c@x.org", "Cris", "agente")                # sem bairro
+    with pytest.raises(ValueError):
+        auth.criar_usuario(banco, "z@x.org", "Zé", "administrador")          # perfil inexistente
+    auth.criar_usuario(banco, "g@x.org", "Gil", "gerente_ds", ds="VI")
+    with pytest.raises(ValueError, match="Já existe"):
+        auth.criar_usuario(banco, "G@x.org", "Gil", "gerente_ds", ds="VI")
+
+
+def test_paginas_por_perfil():
+    agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+    gerente = auth.Usuario("g@x.org", "Gil", "gerente_ds", ds="VI")
+    gestor = auth.Usuario("a@x.org", "Ana", "gestor")
+    assert auth.pode_ver(gestor, "usuarios")
+    assert not auth.pode_ver(gerente, "usuarios") and not auth.pode_ver(agente, "usuarios")
+    assert not auth.pode_ver(agente, "instalar") and auth.pode_ver(agente, "area")
+    assert not auth.pode_ver(gestor, "area")
+
+
+def test_recorte_dos_dados():
+    df = pd.DataFrame({"ds": ["VI", "VI", "I"], "bairro": ["BOA VIAGEM", "PINA", "RECIFE ANTIGO"]})
+    agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+    gerente = auth.Usuario("g@x.org", "Gil", "gerente_ds", ds="VI")
+    gestor = auth.Usuario("a@x.org", "Ana", "gestor")
+    assert dados.recortar(df, gestor).shape[0] == 3
+    assert set(dados.recortar(df, gerente).bairro) == {"BOA VIAGEM", "PINA"}
+    assert list(dados.recortar(df, agente).bairro) == ["BOA VIAGEM"]
+    assert dados.recortar(df, auth.Usuario("x@x.org", "X", "agente")).empty   # agente sem bairro: nada
+
+
+@pytest.mark.skipif(not dados.BANCO_PIPELINE.exists(), reason="precisa do pipeline rodado")
+def test_dados_reais_respeitam_o_recorte():
+    agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+    gerente = auth.Usuario("g@x.org", "Gil", "gerente_ds", ds="VI")
+    area = dados.armadilhas_da_area(agente)
+    assert len(area) > 0 and set(area.bairro) == {"BOA VIAGEM"}
+    assert set(dados.onde_instalar(gerente)["DS"]) <= {"VI"}
+    assert set(dados.pendencias(gerente).ds) <= {"VI"}
+    assert set(dados.pontos_do_mapa(gerente).ds) == {"VI"}
+    assert set(dados.pontos_do_mapa(agente).bairro) == {"BOA VIAGEM"}
+    assert set(dados.grade_calor(gerente).get("ds", [])) <= {"VI"}
+    assert set(dados.contexto_bairro(gerente).get("ds", [])) <= {"VI"}
+
+
+def test_mapa_e_contexto_estao_nos_perfis_certos():
+    agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+    assert auth.pode_ver(agente, "mapa") and not auth.pode_ver(agente, "contexto")
+    assert auth.pode_ver(auth.Usuario("g@x.org", "Gil", "gerente_ds", ds="VI"), "contexto")
+
+
+def test_situacao_da_leitura():
+    l = pd.DataFrame({"obs": [None, float("nan"), "E", "REC-2026", None], "n_ovos": [10, 0, None, 5, None]})
+    assert list(dados.situacao(l)) == ["lida", "lida", "extraviada", "palheta recuperada", "sem contagem"]
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("MIRAVEC_TESTE_PG"),
+                    reason="defina MIRAVEC_TESTE_PG com a URL de um Postgres de teste")
+def test_bloqueio_no_postgres():
+    import os
+    b = Armazenamento(url=os.environ["MIRAVEC_TESTE_PG"])
+    b.executar("DELETE FROM miravec_acessos WHERE email = ?", ("pg@x.org",))
+    b.executar("DELETE FROM miravec_usuarios WHERE email = ?", ("pg@x.org",))
+    auth.criar_usuario(b, "pg@x.org", "Pg", "gestor", senha="segredo123")
+    auth.entrar(b, "pg@x.org", "segredo123")
+    for _ in range(auth.TENTATIVAS_MAX):        # no mesmo segundo do sucesso
+        with pytest.raises(auth.ErroLogin):
+            auth.entrar(b, "pg@x.org", "errada123")
+    with pytest.raises(auth.ErroLogin, match="Muitas tentativas"):
+        auth.entrar(b, "pg@x.org", "segredo123")

@@ -7,10 +7,6 @@
     "violacoes": [],
     "regras_aprovadas": 29
   },
-  "distancia (claro)": {
-    "violacoes": [],
-    "regras_aprovadas": 23
-  },
   "eficacia (claro)": {
     "violacoes": [],
     "regras_aprovadas": 25
@@ -30,10 +26,6 @@
   "mapa (escuro)": {
     "violacoes": [],
     "regras_aprovadas": 29
-  },
-  "distancia (escuro)": {
-    "violacoes": [],
-    "regras_aprovadas": 23
   },
   "eficacia (escuro)": {
     "violacoes": [],

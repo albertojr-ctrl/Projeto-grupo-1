@@ -58,7 +58,7 @@ table _Medidas
 		formatString: 0.0%
 		lineageTag: 5a5392ce-94ff-530b-8246-23cc25c16926
 
-	/// IDO do mesmo período um ano antes. Em relação a: positivas do mesmo recorte deslocado 12 meses. A expressão que vale no modelo é a do gerador (IDO_ANO_ANTERIOR em bi/gerar_pbip.py): esta aqui compara 2025 inteiro com um 2026 ainda no meio.
+	/// IDO do mesmo período um ano antes. Em relação a: positivas do mesmo recorte deslocado 12 meses.
 	measure 'IDO ano anterior' = ```
 			VAR ult = [Última coleta]
 			VAR datas = FILTER ( VALUES ( dim_calendario[data] ), dim_calendario[data] <= ult )
@@ -125,13 +125,10 @@ table _Medidas
 
 	/// EDLs com data de instalação até o fim do período do filtro. Usa a relação INATIVA dim_calendario[data] -> dim_edl[data_instalacao]. Em relação a: locais ativos com data conhecida (204 de 379).
 	measure 'EDLs instaladas até a data' = ```
-			VAR UltimoDia = MAX ( dim_calendario[data] )
-			RETURN
 			CALCULATE (
 			    SUM ( dim_edl[qt_edl] ),
 			    dim_edl[status] = "ativa",
-			    dim_calendario[data] <= UltimoDia,
-			    ALL ( dim_calendario ),
+			    FILTER ( ALL ( dim_calendario[data] ), dim_calendario[data] <= MAX ( dim_calendario[data] ) ),
 			    USERELATIONSHIP ( dim_calendario[data], dim_edl[data_instalacao] )
 			)
 			```
@@ -420,9 +417,8 @@ table _Medidas
 		formatString: #,0
 		lineageTag: 93828315-8a4e-5833-964b-13248ed06354
 
-	/// Efeito de uma coorte. A guarda HASONEVALUE devolve vazio na linha de total: somar o efeito de 18 coortes nao significa nada.
 	measure 'Efeito na coorte' = ```
-			IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ido] ) )
+			SUM ( eficacia_coortes[efeito_ido] )
 			```
 		formatString: +0.0%;-0.0%;0%
 		lineageTag: e27cd372-349c-5f97-b634-40b04eb53ba8
@@ -441,21 +437,20 @@ table _Medidas
 		formatString: +0.0%;-0.0%;0%
 		lineageTag: de9e12e3-00f6-5454-8d61-795924354921
 
-	/// Tabela ja agregada em R: a medida so repassa a linha do raio filtrado. Sem a guarda, a linha de total somaria os tres raios e daria um numero sem sentido.
 	measure 'Efeito no raio' = ```
-			IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[efeito_ido] ) )
+			SUM ( eficacia_sensibilidade[efeito_ido] )
 			```
 		formatString: +0.0%;-0.0%;0%
 		lineageTag: fecafdfd-eda3-593a-8f7c-e5132d71458c
 
 	measure 'IC 95% inferior' = ```
-			IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_inf] ) )
+			SUM ( eficacia_sensibilidade[ic95_inf] )
 			```
 		formatString: +0.0%;-0.0%;0%
 		lineageTag: 47f00977-fd41-59ff-927c-5436de36f904
 
 	measure 'IC 95% superior' = ```
-			IF ( HASONEVALUE ( eficacia_sensibilidade[raio_m] ), SUM ( eficacia_sensibilidade[ic95_sup] ) )
+			SUM ( eficacia_sensibilidade[ic95_sup] )
 			```
 		formatString: +0.0%;-0.0%;0%
 		lineageTag: b574bf15-51f9-5c2a-9210-4ee2bf15614c
@@ -521,108 +516,6 @@ table _Medidas
 			        & " distritos, a digitação leva mais de um ciclo (mediana acima de 15 dias)"
 			```
 		lineageTag: f9254a9a-1e72-54df-9b29-9660c9f14889
-
-	/// A AVD declarou a pergunta como "a positividade das ovitrampas cai no entorno das EDLs?". Positividade e IPO. O projeto adotou o IDO porque o IPO satura entre 97% e 99,5%, mas as duas ficam lado a lado de proposito: o IPO nao se mover enquanto o IDO se move E o argumento de por que o indicador foi trocado. Em pontos percentuais, nao em razao.
-	measure 'Efeito na coorte (IPO, p.p.)' = ```
-			IF ( HASONEVALUE ( eficacia_coortes[coorte] ), SUM ( eficacia_coortes[efeito_ipo_pp] ) )
-			```
-		formatString: +0.0;-0.0;0.0
-		lineageTag: a7541287-e837-5cc6-a86f-f529b26bc292
-
-	/// Em relacao a: as coortes do recorte. Mede o teto do IPO, nao o efeito da EDL.
-	measure 'Título página IPO perto da EDL' = ```
-			VAR quietas = COUNTROWS ( FILTER ( eficacia_coortes, ABS ( eficacia_coortes[efeito_ipo_pp] ) < 1 ) )
-			VAR mediana = MEDIANX ( eficacia_coortes, eficacia_coortes[efeito_ipo_pp] )
-			RETURN
-			    "Em " & quietas & " das " & [Coortes] & " coortes a positividade se move menos de 1 ponto "
-			        & "percentual (mediana " & FORMAT ( mediana, "+0.0;-0.0" ) & " p.p.)"
-			```
-		lineageTag: 547e1bc9-eb69-57de-ab7f-ef7f17c67cc1
-
-	/// Locais de EDL ativos no filtro. Em relacao a: locais do recorte.
-	measure 'Locais de EDL' = ```
-			CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa" ) + 0
-			```
-		formatString: #,0
-		lineageTag: 61acbd9c-d439-5c75-b3c9-91c0d6311967
-
-	/// Local ativo cuja coordenada nao foi encontrada nem na planilha nem no shapefile: existe no territorio, mas nao entra em nenhum cruzamento espacial.
-	measure 'Locais sem coordenada' = ```
-			CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-			    dim_edl[coordenada] = "sem coordenada" ) + 0
-			```
-		formatString: #,0
-		lineageTag: 7c044757-80c8-5b56-abac-b67b5c5d336f
-
-	/// Sem data de instalacao a estacao nao entra na medida de eficacia: nao da para saber quando o antes termina e o depois comeca.
-	measure 'Locais sem data de instalação' = ```
-			CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-			    ISBLANK ( dim_edl[data_instalacao] ) ) + 0
-			```
-		formatString: #,0
-		lineageTag: 703da658-ca50-53e1-ba6a-8bfa35a97f3e
-
-	/// Coordenada recuperada do shapefile, nao lida da planilha (DECISOES item 14).
-	measure 'Locais com coordenada do shapefile' = ```
-			CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] = "ativa",
-			    dim_edl[coordenada] = "shapefile" ) + 0
-			```
-		formatString: #,0
-		lineageTag: c742dbca-fa30-5568-8a3b-4200c7fcccde
-
-	measure 'Locais com EDL retirada' = ```
-			CALCULATE ( COUNTROWS ( dim_edl ), dim_edl[status] <> "ativa" ) + 0
-			```
-		formatString: #,0
-		lineageTag: 00edf531-299d-5cf3-8781-65827d6ffb49
-
-	/// Em relacao a: locais de EDL ativos do recorte.
-	measure '% Locais com coordenada' = ```
-			DIVIDE ( [Locais de EDL] - [Locais sem coordenada], [Locais de EDL] )
-			```
-		formatString: 0%
-		lineageTag: c06bdfa6-c3e9-570a-815b-84767c062a34
-
-	measure '% Locais com data de instalação' = ```
-			DIVIDE ( [Locais de EDL] - [Locais sem data de instalação], [Locais de EDL] )
-			```
-		formatString: 0%
-		lineageTag: 7479497a-7743-51e5-adb9-9e79eb01548e
-
-	measure 'Título página cadastro' = ```
-			"Dos " & [Locais de EDL] & " locais de EDL ativos, " & [Locais sem data de instalação]
-			    & " não têm data de instalação e " & [Locais sem coordenada] & " não têm coordenada"
-			```
-		lineageTag: 0ae4a36b-c1fe-5b51-8962-dfe38f8155a9
-
-	measure 'Número do diagnóstico' = ```
-			IF ( HASONEVALUE ( diag_itens[ordem] ), SUM ( diag_itens[valor] ) )
-			```
-		formatString: #,0
-		lineageTag: e948bd7e-6306-5b54-acea-ba1071bd34b4
-
-	measure 'Verificações' = ```
-			COUNTROWS ( diag_verificacoes ) + 0
-			```
-		formatString: #,0
-		lineageTag: 1b958cac-f570-572a-9bef-1078ac3f3ace
-
-	measure 'Verificações que passaram' = ```
-			CALCULATE ( COUNTROWS ( diag_verificacoes ), diag_verificacoes[resultado] = "passou" ) + 0
-			```
-		formatString: #,0
-		lineageTag: 684cec76-2075-5ec0-a524-13a95f2f8daf
-
-	measure 'Título página qualidade' = ```
-			VAR total = [Verificações]
-			VAR ok = [Verificações que passaram]
-			RETURN
-			    IF ( ok = total,
-			        "As " & total & " verificações automáticas desta execução passaram",
-			        total - ok & " de " & total & " verificações falharam: confira a causa antes de "
-			            & "publicar estes números" )
-			```
-		lineageTag: 9dd60a53-6366-5446-b0a0-b3ed2a145e03
 
 	column Value
 		isHidden

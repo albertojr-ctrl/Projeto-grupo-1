@@ -3,21 +3,14 @@ data/raw/*
 !data/raw/README.md
 data/processed/*
 !data/processed/.gitkeep
-data/processed_py/*
-!data/processed_py/.gitkeep
 
-# R
+# R (só o relatório Quarto)
 .Rproj.user
 .Rhistory
 .RData
 .Ruserdata
 *.Rproj
 
-# renv: a lock é versionada, a biblioteca não
-renv/library/
-renv/local/
-renv/staging/
-renv/python/
 
 # Quarto
 /.quarto/
@@ -27,6 +20,7 @@ renv/python/
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Sistema
 .DS_Store
@@ -50,3 +44,7 @@ tests/web/node_modules/
 **/.pbi/cache.abf
 __pycache__/
 /miravec_app.html
+
+# App: usuarios e senhas (hash) do modo local; nunca no git
+data/app/
+.pytest_cache/

@@ -90,7 +90,7 @@ no ciclo da coleta e no ciclo em que foi recuperada. O pipeline ainda não trata
 
 ### Comparação dos oito distritos
 
-Gerada por `Rscript docs/inventario_edl.R` (saída em `data/processed/inventario_edl_distritos.csv`).
+Gerada por `python docs/inventario_edl.py` (saída em `data/processed/inventario_edl_distritos.csv`).
 Em todos os distritos o cabeçalho está na linha 5 e a aba termina numa linha TOTAL.
 
 | DS | Colunas | Colunas a mais | Formatos de coordenada na planilha | Locais ativos | Coordenada: planilha / shapefile / sem | Com data |
@@ -142,3 +142,45 @@ As duas bases **não têm chave em comum**: a junção é espacial e temporal.
   próxima, quantas no raio).
 - **Chave auxiliar:** `chave_bairro` (bairro normalizado) liga a armadilha às EDLs sem
   coordenada do mesmo bairro, para a classe "desconhecida".
+
+## 7. Camada bruta no Neon e tabelas de controle
+
+| Tabela | Onde | Grão | Colunas | Quem grava |
+|---|---|---|---|---|
+| `monitoramento` | Neon | célula de ciclo da planilha | arquivo, aba, linha, ano, ciclo, distrito, bairro, id_ovt, numero_ovos, observacao, data_campo, data_leitura, data_digitacao, data_envio_ds | ETL-GEVACZ |
+| `cadastro` | Neon | armadilha | id_ovt, latitude, longitude (e latitude_texto, longitude_texto com a correção de `integracao/`) | ETL-GEVACZ |
+| `miravec_planilha_edl` | Neon | célula preenchida | aba, linha, coluna, valor (texto, como na planilha) | `python -m pipeline.extracao.neon carregar` |
+| `miravec_planilha_edl_abas` | Neon | aba | aba, n_linhas, n_colunas, arquivo | `python -m pipeline.extracao.neon carregar` |
+| `miravec_shapefiles` | Neon | feição | grupo (edl, bairros), arquivo, ordem, atributos (JSON), wkt, crs | `python -m pipeline.extracao.neon carregar` |
+| `miravec_cargas` | Neon | arquivo de origem | carregado_em, arquivo, sha256, bytes | `python -m pipeline.extracao.neon carregar` |
+| `miravec_externas` | Neon | resposta de API | fonte, arquivo, url (sem token), baixado_em, sha256, bytes, licenca, conteudo (bytes) | `python -m pipeline.extracao.externas --neon` |
+| `pendencias_leituras` | SQLite e CSV | leitura × motivo | fonte, ano, ciclo, ds, id_ovt, n_ovos, obs, datas, motivo | pipeline |
+| `auditoria_datas_processo` | SQLite e CSV | leitura × campo | campo (dt_leitura ou dt_dig), valor_original, regra | pipeline |
+| `catalogo` | SQLite e CSV | tabela | tabela, camada, grão, descrição, linhas | pipeline |
+
+**Regra de ordem das datas** (`validar_datas_processo()`): coleta ≤ leitura ≤ digitação. Data
+de leitura ou de digitação anterior à coleta vira NA (63 em 2026); o original fica em
+`dt_leitura_original` e `dt_dig_original` e na auditoria.
+
+## 8. Fontes externas e tabelas de contexto
+
+Baixadas por `python -m pipeline.extracao.externas`; o pipeline lê a resposta guardada.
+
+| Fonte | Licença ou condição | Frequência | Grão | Cobertura |
+|---|---|---|---|---|
+| InfoDengue (`info.dengue.mat.br/api/alertcity`, geocódigo 2611606) | Dados abertos (Fiocruz/FGV); citar a fonte | Semanal (sai na semana seguinte; as últimas semanas são revistas) | semana epidemiológica × doença | Recife, 2024 em diante |
+| Open-Meteo (`archive-api` e `api.open-meteo.com`) | CC BY 4.0 (ERA5/Copernicus); sem chave para uso não comercial | Diária (histórico com ~5 dias de atraso; previsão de 16 dias) | dia, grade de ~10 km | Um ponto: centro do Recife |
+| IBGE, Censo 2022, Agregados por bairro (arquivo "basico") | Dados públicos | Censo (fixo) | bairro | Recife |
+| INMET, estação automática A301 (`apitempo.inmet.gov.br`) | Dados públicos; a API pode pedir token | Horária, somada por dia (dia com menos de 20 horas fica sem total) | dia | Estação do Recife |
+
+| Tabela | Grão | Colunas | Tarefa analítica |
+|---|---|---|---|
+| `casos_semana` | semana × doença | semana (domingo), se (AAAASS), doenca, casos, casos_est, incidencia_100k, nivel, rt | O IDO antecipa os casos? |
+| `clima_dia` | dia × fonte | data, fonte (open-meteo, inmet A301), tipo (historico, previsao, medido), chuva_mm, temp_media, temp_max, temp_min | Sazonalidade; chuva prevista |
+| `populacao_bairro` | bairro | cd_bairro, bairro (sem acento, maiúsculas), populacao, area_km2 | Taxa por habitante |
+| `contexto_semana` | semana | examinadas, positivas, ovos, ipo, ido, casos_<doença>, casos_est_dengue, chuva_mm, temp_media, dias_clima | Comparar as séries |
+| `contexto_defasagem` | defasagem × relação | defasagem_semanas (0 a 8), relacao, semanas, spearman | Achar a defasagem com mais associação |
+| `contexto_bairro` | bairro | posicao, bairro, ds, populacao, densidade_hab_km2, armadilhas, armadilhas_por_10mil_hab, edls_ativas, edls_por_10mil_hab, ido, pontos_quentes_descobertos | Onde a vigilância vê pouco para tanta gente |
+| `grade_calor` | célula de 500 m | celula, armadilhas, ovos, positivas, examinadas, quentes, prioridade, ds e bairro (os mais frequentes na célula), ido, ipo, valida (3+ armadilhas), lat/lon_min/max | Mapa de calor |
+| `pontos_mapa` | armadilha ou EDL | id, tipo, ds, bairro, lat, lon, ido, classe_ordem, prioridade, classe | Mapa do app |
+| `fontes_externas` | arquivo | fonte, arquivo, url, baixado_em, sha256, bytes, licenca | De onde veio cada número externo |

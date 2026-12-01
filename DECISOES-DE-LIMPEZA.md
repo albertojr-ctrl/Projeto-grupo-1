@@ -553,9 +553,7 @@ posição; o rodapé (totais e legenda) sai porque não tem código de
 armadilha. As planilhas antigas não têm data de digitação: o atraso
 continua medido só em 2026.
 
-**Efeito:** 120.934 leituras a mais (60.282 de 2024 e 60.652 de 2025). O
-projeto de referência cesar-aedes-bi, que lê os mesmos arquivos, chega a
-121.074; a diferença são as duplicadas do item 26.
+**Efeito:** 120.934 leituras a mais (60.282 de 2024 e 60.652 de 2025).
 
 **Onde:** `ler_leituras_historicas()` em `R/01_ingestao.R`; referência em
 `carrega_leituras_historicas()` de `referencia/python/constroi_base.py`.
@@ -762,9 +760,211 @@ em TMDL (`bi/MIRAVEC.SemanticModel/`) e o relatório em PBIR (`bi/MIRAVEC.Report
 | O seletor de mês da página 1 muda só os cartões | A série mostra todos os meses de propósito; filtrá-la pelo mês apagaria a comparação entre anos |
 | Todas as visualizações do projeto ganham uma página no Power BI | O pedido é seguir o backlog; cada página traz o título-conclusão e a ficha (tarefa, marca e canal, interação) do gráfico de origem. Boxplot vira caixa em colunas empilhadas; o intervalo de confiança do gráfico 3 fica no relatório |
 | Pontos do mapa calculados no pipeline (`pontos_mapa`) | A faixa do IDO em quartis e a prioridade vêm do mesmo código do app (`R/05_mapa.R`), sem refazer em DAX |
+| O Power BI é o dashboard oficial; a página web fica como a camada web do backlog | Decisão do grupo (20/11/2026). O épico "Página web de visualização" pede o mapa em Vega-Lite, com CDN travado e responsivo, à parte do BI; sem a página, esse épico ficaria sem entrega |
 | Eficácia em tabelas soltas, sem relação | O DiD já sai agregado do R por coorte e por raio; refazer a conta em DAX duplicaria o método |
 
 **Limitação:** o projeto foi validado fora do Power BI (schema oficial da Microsoft e
 conferência de que todo campo usado existe no modelo). Falta abri-lo no Power BI Desktop e
 conferir os números da seção 5 do guia.
 
+## 33. Bairro das leituras antigas vindas do Neon
+
+**Problema:** o double check de 21/11/2026 comparou as saídas do pipeline lendo do Neon e
+das planilhas. Em 4 abas das planilhas antigas (SÃO JOSÉ, V. BRASILIT, IBURA 2 e IBURA 3), o
+ETL-GEVACZ grava `bairro` e `bairro_area` vazios: 5.986 leituras de 2024 e 2025 sairiam do
+índice por bairro só quando a fonte é o Neon. A conferência leitura a leitura não pegava,
+porque só comparava contagem e data.
+
+**Decisão:** a extração do Neon aplica a mesma regra do leitor das planilhas (bairro da
+primeira coluna; se vazio, o nome da aba). `tests/comparar_neon_planilhas.R` passou a
+comparar também o bairro e a data de digitação.
+
+**Efeito:** bairro igual nas 152.513 leituras. Sobram duas diferenças, as duas no ETL:
+JOR8049 (2024, ciclo 1) sem contagem e CAM3013 (2026, ciclo 9) sem data de digitação.
+
+## 34. Extração só do banco, sem troca silenciosa de fonte
+
+**Problema:** o critério de Engenharia de Dados é extrair do banco, não de arquivo. Mas o
+cadastro de EDL e os shapefiles não passam pelo ETL e vinham de `data/raw`. E, se o Neon
+falhasse, o pipeline trocava sozinho para as planilhas, com um aviso fácil de perder.
+
+**Decisão:**
+
+1. `carregar_cadastros_neon.R` grava no Neon a camada bruta do que o ETL não carrega: o
+   cadastro de EDL **célula a célula** (aba, linha, coluna, valor) e os shapefiles **feição a
+   feição** (atributos em JSON, geometria em WKT com 15 dígitos, projeção original), mais o
+   SHA-256 de cada arquivo de origem. Antes de gravar, ele confere que o que volta do banco é
+   idêntico ao arquivo.
+2. O leitor do cadastro de EDL e o dos shapefiles passaram a receber o dado já lido, do
+   disco ou do banco. A limpeza é a mesma função nos dois casos.
+3. Com o Neon escolhido, qualquer falha **para** o pipeline. Ler planilhas exige
+   `--fonte planilhas`.
+
+**Efeito:** com a pasta `data/raw` removida, o pipeline roda inteiro do banco e todas as
+saídas saem iguais às das planilhas (cobertura, mapa, eficácia, ranking), menos as duas
+leituras do item 33.
+
+## 35. Ordem das datas do processo
+
+**Problema:** 60 leituras de 2026 têm a data de leitura no laboratório **antes** da coleta (o
+bairro SAT, ciclo 3, inteiro: lida em 04/02, coletada em 26/02), e 3 têm a digitação antes da
+coleta. Elas distorciam o tempo leitura → digitação. A regra "descartar intervalo negativo"
+estava espalhada em quatro lugares do código.
+
+**Decisão:** `validar_datas_processo()` aplica, logo depois da leitura, a regra "coleta ≤
+leitura ≤ digitação" no ponto em que ela é certa: data de leitura ou de digitação anterior à
+coleta vira NA, com o valor original na auditoria (`auditoria_datas_processo`). O que é só
+suspeito não muda e vai para `pendencias_leituras.csv`: digitação antes da leitura (14),
+envio ao distrito antes da coleta (172; o significado do campo precisa ser confirmado). A
+versão em Python aplica a mesma regra.
+
+**Efeito:** 63 datas descartadas; mediana coleta → digitação continua 15 dias.
+
+## 36. Pendências devolvidas à GEVACZ
+
+**Decisão:** `pendencias_leituras.csv` lista, uma linha por leitura e motivo, o que o pipeline
+não deve decidir sozinho: situação "fechada" ou "extraviada" com contagem de ovos (5),
+contagens acima de 3.000 ovos (27; plausíveis, mas raras), as datas do item 35 e as
+contagens descartadas (item 30). Nada aqui é alterado: é a lista de "o que revisar" da
+origem, como pede o backlog para o tratamento.
+
+## 37. Robustez da análise: placebo e persistência
+
+**Teste placebo da eficácia:** a mesma diferença-em-diferenças, com os mesmos grupos, um ano
+antes de cada instalação, quando as armadilhas tratadas ainda não tinham EDL. Deveria dar
+zero; deu +5,8% (IC 95% −3,4% a +17,1%, 17 das 18 datas). Conclusão: as áreas que receberam
+EDL não tinham uma tendência própria que explicasse o resultado. A direção é a esperada (antes
++5,8%, depois −5,5%), mas os dois intervalos incluem zero: falta acompanhamento.
+
+**Persistência dos pontos quentes:** das 509 armadilhas no quartil mais alto do IDO nos
+últimos 90 dias, 48% já estavam no quartil mais alto na mesma janela do ano anterior (ao
+acaso, 25%); correlação de postos 0,48; 5 dos 10 primeiros bairros do ranking se repetem
+(Boa Viagem à frente). O ranking "onde instalar primeiro" aponta lugares estruturais.
+
+## 38. Camadas e catálogo
+
+As tabelas foram organizadas em camadas, registradas em `catalogo.csv` (e na tabela
+`catalogo` do SQLite): **bruto** (no Neon, sem limpeza), **tratado** (uma linha por entidade,
+limpa), **analítico** (índices, eficácia, ranking) e **controle** (auditoria, verificações,
+pendências). Cada tabela tem grão, descrição e número de linhas.
+
+## 39. App com login e perfis de usuário
+
+**Pedido do grupo (28/11/2026):** login de usuário com tipo de usuário, num app novo com
+login de verdade, em que cada perfil vê páginas diferentes.
+
+**Decisões:**
+
+| Decisão | Por quê |
+|---|---|
+| App em Python (Streamlit), não no Power BI nem na página web | A página web é um arquivo estático: senha num arquivo estático não protege nada. O Power BI só faz login com conta Microsoft publicada no serviço. O Streamlit roda no servidor, então o recorte por perfil não chega ao navegador de quem não pode ver |
+| O app mostra **tarefas**, não análise | O professor apontou redundância entre o app web e o Power BI. Aqui não há gráfico de análise: só "onde instalar", "o que conferir" e a lista de campo do agente, cada um no seu recorte |
+| Três perfis: gestor (Recife), gerente de distrito (o seu DS), agente de campo (os seus bairros) | Os papéis da GEVACZ que usam o dado; o menu e os dados mudam por perfil |
+| Usuários no Neon quando há `.env.local`; senão, SQLite local | Mesmo banco do pipeline; o modo local serve para demonstrar sem internet |
+| bcrypt, bloqueio após 5 falhas, mensagem única, senha provisória trocada no 1º acesso, sessão de 30 min | Práticas mínimas de autenticação (OWASP); o gestor cria contas sem nunca saber a senha final |
+| Agente responde as pendências (conferida, corrigida, não conseguiu) | Fecha o ciclo do item 36: a pendência sai do pipeline, vai a quem está na área e a resposta fica registrada com quem e quando |
+
+**Limitação:** não há recuperação de senha por e-mail (o gestor redefine) nem login único
+(SSO) com a conta da Prefeitura.
+
+## 40. Power BI arquivado; o app passa a ser o produto
+
+**Decisão do grupo (28/11/2026):** deixar de lado o dashboard em Power BI. O app com login
+(item 39) passa a ser o produto, e a análise escrita fica no relatório Quarto.
+
+**Por quê:** o Power BI Desktop só roda no Windows e pede instalação; o login por perfil exige
+publicar no serviço da Microsoft. O app atende a GEVACZ no dia a dia, com cada perfil vendo o
+seu recorte.
+
+**O que fica:** `bi/` como histórico (`bi/ARQUIVADO.md`); as tabelas em formato estrela
+continuam sendo geradas, porque o app usa `pontos_mapa.csv`.
+
+**Risco anotado:** o épico "Dashboard de BI" do backlog e a camada de BI com DAX pedida pela
+disciplina de Análise e Visualização de Dados ficam sem entrega ativa. Combinar com o
+professor antes do SR2.
+
+
+## 41. Pipeline reescrito em Python; R só no relatório
+
+**Pedido do grupo (28/11/2026):** refazer o pipeline em Python, otimizado, mostrando as
+informações corretamente e fácil de explicar numa apresentação. O R fica só no relatório
+Quarto, que lê as tabelas geradas pelo Python.
+
+**Decisões:**
+
+| Decisão | Por quê |
+|---|---|
+| Um pacote `pipeline/`, um arquivo por etapa (8 etapas), uma função por regra | Cada slide da apresentação aponta para um arquivo; cada regra deste documento aponta para uma função |
+| Todas as regras numéricas em `pipeline/config.py` | Um lugar só para ver e mudar raio, janela, tolerâncias |
+| Mesmas regras, mesmos nomes de arquivo e de coluna | O app, o relatório e o notebook continuam lendo as mesmas tabelas |
+| Distâncias numa conta matricial (numpy) e banco gravado numa cópia trocada no fim | Cerca de 20 s contra 3 min; o banco nunca fica pela metade |
+| As tabelas em formato estrela do Power BI deixam de ser geradas; `pontos_mapa` vai para o SQLite | O Power BI foi arquivado (item 40); o app lê tudo de um lugar só |
+
+**Como foi conferido:** as saídas da versão em Python foram comparadas arquivo a arquivo com
+as da versão em R (mesmos dados, 28/11/2026): leituras tratadas, índices, cobertura, pontos de
+EDL, ranking, persistência, coortes da eficácia, pendências e as seis tabelas de auditoria
+saíram iguais. Diferenças: os intervalos do bootstrap (o sorteio aleatório do numpy não é o do
+R; ex.: −14,8% a +4,8% contra −14,8% a +5,1%), a geometria dos bairros (Polygon em vez de
+GeometryCollection, mesmo desenho) e o texto original de 7 coordenadas na auditoria (sem
+notação científica). O modo Neon foi rodado contra um Postgres local montado a partir das
+planilhas: saídas iguais às do modo planilhas, salvo a coluna `fonte`.
+
+## 42. Fontes externas: casos, chuva e população
+
+**Pedido do grupo (28/11/2026):** usar outras fontes junto com as planilhas da GEVACZ.
+Escolhidas: InfoDengue, Open-Meteo, IBGE (população por bairro) e INMET (estação A301).
+
+| Fonte | Para quê | Cuidado |
+|---|---|---|
+| InfoDengue (Fiocruz/FGV) | Casos por semana no Recife: o IDO antecipa os casos? | As últimas semanas ainda recebem notificações |
+| Open-Meteo (CC BY 4.0) | Chuva e temperatura diárias, histórico e previsão | Grade de ~10 km: chuva da cidade, não do bairro |
+| IBGE, Censo 2022 | População por bairro: armadilhas e EDLs por 10 mil habitantes | Nome do bairro do IBGE casado pela chave sem acento |
+| INMET A301 | Chuva medida, para conferir o Open-Meteo | A API pode pedir token (`INMET_TOKEN`); o CSV anual do portal também serve |
+
+**Regra:** o extrator guarda a resposta **bruta** (pasta `data/raw/externas/` e, com `--neon`,
+tabela `miravec_externas`) com SHA-256; o pipeline lê o que foi guardado, nunca a API, para o
+resultado ser reproduzível. A APAC ficou de fora: não tem API aberta.
+
+**Análise:** correlação de Spearman do IDO semanal com os casos k semanas depois e com a chuva
+k semanas antes (k = 0 a 8), só com semanas de 100 ou mais armadilhas examinadas. É
+associação, não causa: chuva, ovos e casos sobem juntos na estação chuvosa.
+
+## 43. Mapa de calor em grade de 500 m
+
+Células quadradas de 500 m em coordenadas UTM, com o IDO das armadilhas dos últimos 90 dias.
+Célula com menos de 3 armadilhas não é pintada (uma armadilha não descreve uma área). Grade
+quadrada em vez de hexágonos H3: não pede biblioteca a mais, é fácil de explicar e a célula
+não muda de um período para o outro.
+
+## 44. Painel balanceado por coorte e controle fixo na sensibilidade ao raio
+
+**O que:** duas correções metodológicas na análise de eficácia por diferença em diferenças
+(`pipeline/eficacia.py`):
+
+1. **Painel balanceado (`somas_por_coorte`):** em cada coorte de data de instalação, só entram
+   armadilhas que tiveram leitura positiva tanto na janela `antes` quanto na janela `depois`.
+   Antes, armadilhas que passaram a ser lidas apenas em 2026 entravam no "depois" das coortes da
+   virada 2025→2026 sem existir no "antes", gerando viés de composição.
+2. **Controle fixo na sensibilidade ao raio (`grupos`, `analisar`):** ao testar raios menores
+   (250 m e 350 m), o grupo controle continua restrito a armadilhas fora do maior raio
+   (`max(RAIOS_SENSIBILIDADE)` = 500 m). Antes, armadilhas entre 250 m e 500 m eram jogadas para
+   o grupo controle, contaminando a referência com armadilhas sob influência da EDL.
+
+**Onde:** `pipeline/eficacia.py` (`grupos`, `somas_por_coorte`, `analisar`); testes em
+`tests/pipeline/test_regras.py`.
+
+## 45. Verificação de longitude, cobertura sobre leituras e trava Write-Audit-Publish
+
+**O que:** três fechamentos de brecha na qualidade de dados (`pipeline/qualidade.py` e
+`pipeline/__main__.py`):
+
+1. `"coordenadas das armadilhas dentro do Recife"` passa a validar tanto `LIM_LAT` quanto
+   `LIM_LON` (antes validava apenas latitude).
+2. `"mais de 80% das leituras com coordenada"` passa a medir a fração de **leituras** cujo
+   `id_ovt` possui coordenada válida (antes media a fração de armadilhas no cadastro).
+3. **Write-Audit-Publish:** se qualquer uma das 11 verificações falhar, os CSVs de auditoria e
+   diagnóstico são gravados para inspeção, mas a publicação do banco (`miravec.sqlite`) e do
+   manifesto (`manifesto_fontes.csv`) é bloqueada e a execução retorna código 1.
+
+**Onde:** `pipeline/qualidade.py` (`verificar`) e `pipeline/__main__.py` (`_executar`); testes em
+`tests/pipeline/test_regras.py`.

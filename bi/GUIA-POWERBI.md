@@ -31,7 +31,10 @@ O projeto está no formato **PBIP** (projeto do Power BI em texto): o modelo em 
    completo da pasta `data\processed\bi` no seu computador (por exemplo
    `C:\Users\voce\miravec-main\data\processed\bi`, sem barra no fim). **OK > Aplicar
    alterações**. O Power BI carrega as 8 tabelas.
-6. Confira os números da seção 5. Depois, **Arquivo > Salvar** (continua `.pbip`) e, para
+6. **As páginas abrem vazias na primeira vez** ("(Em branco)" nos cartões): o projeto guarda o
+   desenho, não os dados. Clique em **Atualizar agora** na faixa cinza do topo, ou em
+   **Página Inicial > Atualizar**, e salve.
+7. Confira os números da seção 5. Depois, **Arquivo > Salvar** (continua `.pbip`) e, para
    entregar, **Arquivo > Salvar como > MIRAVEC.pbix** e **Exportar > PDF**.
 
 Cada visualização do projeto tem a sua versão no Power BI, com o mesmo título-conclusão,
