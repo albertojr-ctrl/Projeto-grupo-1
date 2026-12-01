@@ -19,3 +19,7 @@ nbconvert>=7.0
 ipykernel>=6.0
 # testes (python -m pytest tests)
 pytest>=8.0
+# servidor MCP e agente IA (mcp_server/ e pagina Assistente IA no app)
+fastmcp>=2.0
+openai>=1.50
+python-dotenv>=1.0

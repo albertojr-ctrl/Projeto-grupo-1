@@ -55,7 +55,17 @@ def agora() -> str:
 
 
 def ler_env_local() -> None:
-    """Le DATABASE_URL de .env.local / .env, como o pipeline (sem sobrescrever)."""
+    """Le variaveis de banco e IA de .env.local / .env, como o pipeline (sem sobrescrever)."""
+    chaves = (
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "NEON",
+        "GPT",
+        "OPENAI_API_KEY",
+        "MODELO",
+        "LLM_BASE_URL",
+        "OPENAI_BASE_URL",
+    )
     for nome in (".env.local", ".env"):
         arq = RAIZ / nome
         if not arq.exists():
@@ -66,7 +76,7 @@ def ler_env_local() -> None:
                 continue
             chave, valor = linha.split("=", 1)
             chave = chave.strip().removeprefix("export ").strip()
-            if chave in ("DATABASE_URL", "DATABASE_URL_UNPOOLED") and not os.environ.get(chave):
+            if chave in chaves and not os.environ.get(chave):
                 os.environ[chave] = valor.strip().strip('"').strip("'")
 
 
