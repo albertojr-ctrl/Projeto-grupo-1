@@ -22,7 +22,8 @@ import time
 
 import pandas as pd
 
-from . import cobertura as cob, contexto, eficacia, indices, mapa, qualidade, saidas, tratamento
+from . import qualidade, saidas, tratamento
+from .analise import cobertura as cob, contexto, eficacia, indices, mapa
 from .carga import (ARQ_BANCO, ARQ_MANIFESTO, catalogo, gravar_banco, gravar_csv, impressao_digital,
                     nada_mudou)
 from .config import DIR_AUDITORIA, DIR_LOGS, DIR_SAIDA

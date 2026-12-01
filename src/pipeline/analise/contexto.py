@@ -14,9 +14,9 @@ bairro; a série de chuva é a do Open-Meteo, e o INMET A301 serve para conferi-
 import numpy as np
 import pandas as pd
 
-from .config import DEFASAGENS_SEMANAS
+from ..config import DEFASAGENS_SEMANAS
 from .indices import calcular_indices
-from .util import chave_bairro
+from ..util import chave_bairro
 
 MIN_EXAMINADAS_SEMANA = 100
 
@@ -24,7 +24,7 @@ MIN_EXAMINADAS_SEMANA = 100
 def inicio_semana_epi(d):
     """Semana epidemiológica começa no domingo."""
     d = pd.to_datetime(d)
-    return (d - pd.to_timedelta((d.dt.weekday + 1) % 7, unit="D")).dt.normalize()
+    return (d - pd.to_timedelta((d.dt.day_of_week + 1) % 7, unit="D")).dt.normalize()
 
 
 def serie_semanal(tidy, casos, clima):

@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(RAIZ))
-sys.path.insert(0, str(RAIZ / "app"))
+sys.path.insert(0, str(RAIZ / "src"))
+sys.path.insert(0, str(RAIZ / "src" / "app"))
 
 import auth  # noqa: E402
 from mcp_server import servidor  # noqa: E402

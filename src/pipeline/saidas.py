@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 
 from .config import DIR_SAIDA, DS_ROMANO, LIMITE_ATRASO_D, MIN_ARMADILHAS_BAIRRO, TEMPLATE_APP
-from .indices import calcular_indices
-from .mapa import _js
+from .analise.indices import calcular_indices
+from .analise.mapa import _js
 
 
 def pontos_mapa(arm_janela, edl):

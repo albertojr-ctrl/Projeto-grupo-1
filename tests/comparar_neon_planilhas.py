@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pipeline import tratamento  # noqa: E402
 from pipeline.config import DIR_SAIDA  # noqa: E402
 from pipeline.extracao import neon, planilhas  # noqa: E402

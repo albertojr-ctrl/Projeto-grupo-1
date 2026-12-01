@@ -3,7 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pipeline import cobertura, eficacia, indices, mapa, qualidade, tratamento
+from pipeline import qualidade, tratamento
+from pipeline.analise import cobertura, eficacia, indices, mapa
 from pipeline.config import GRAU_LAT, GRAU_LON
 from pipeline.extracao.neon import abas_para_celulas, camadas_para_tabela, celulas_para_abas, tabela_para_camadas
 from pipeline.extracao.planilhas import Camada, celula

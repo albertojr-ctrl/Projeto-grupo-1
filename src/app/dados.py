@@ -18,7 +18,7 @@ import pandas as pd
 
 from auth import Usuario
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = Path(__file__).resolve().parents[2]
 BANCO_PIPELINE = RAIZ / "data" / "processed" / "miravec.sqlite"
 
 SITUACAO = {None: "lida", "F": "fechada", "E": "extraviada", "R": "recusada", "D": "desaparecida",

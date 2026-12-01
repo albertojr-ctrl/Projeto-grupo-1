@@ -14,7 +14,7 @@ from prefect.cache_policies import NO_CACHE
 from pymongo import MongoClient
 from sqlalchemy import create_engine
 
-_RAIZ = Path(__file__).resolve().parent.parent
+_RAIZ = Path(__file__).resolve().parents[2]
 for _arq in (_RAIZ / ".env.local", _RAIZ / ".env"):
     if _arq.exists():
         load_dotenv(_arq, override=False)

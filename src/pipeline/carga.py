@@ -31,7 +31,7 @@ def impressao_digital(incluir_brutos=True):
     """SHA-256 das entradas e do código: mudar uma regra muda o resultado tanto quanto mudar um dado."""
     brutos = sorted(p for p in DIR_BRUTOS.rglob("*") if p.is_file() and "readme" not in p.name.lower()) \
         if incluir_brutos else []
-    codigo = sorted(list((RAIZ / "pipeline").rglob("*.py")) + list((RAIZ / "web").glob("*.html")))
+    codigo = sorted(list((RAIZ / "src" / "pipeline").rglob("*.py")) + list((RAIZ / "web").glob("*.html")))
     linhas = [dict(arquivo=str(p.relative_to(RAIZ)), tipo=t, bytes=p.stat().st_size, sha256=sha256(p))
               for ps, t in ((brutos, "dado"), (codigo, "codigo")) for p in ps]
     return pd.DataFrame(linhas)

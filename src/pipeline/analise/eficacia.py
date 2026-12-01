@@ -16,10 +16,10 @@ quando não havia EDL) deve dar zero.
 import numpy as np
 import pandas as pd
 
-from .config import (DEFASAGEM_D, JANELA_ANTES_D, JANELA_DEPOIS_D, N_BOOTSTRAP, PLACEBO_D,
-                     RAIO_PADRAO_M, RAIOS_SENSIBILIDADE, SEMENTE)
+from ..config import (DEFASAGEM_D, JANELA_ANTES_D, JANELA_DEPOIS_D, N_BOOTSTRAP, PLACEBO_D,
+                      RAIO_PADRAO_M, RAIOS_SENSIBILIDADE, SEMENTE)
 from .cobertura import edl_com_coordenada
-from .util import matriz_distancias
+from ..util import matriz_distancias
 
 D = lambda n: pd.Timedelta(days=n)
 

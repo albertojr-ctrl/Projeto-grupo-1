@@ -10,14 +10,14 @@ duas perguntas: **onde instalar as próximas estações disseminadoras de larvic
 
 | Camada / Peça | O que é | Como abrir / rodar |
 |---|---|---|
-| **1. Ingestão Bronze → Silver (`etl/`)** | CSVs → **MongoDB Atlas (Bronze)** → **PySpark** → **Neon PostgreSQL (Silver)**, orquestrado com Prefect (`extract.py`, `transform.py`, `load.py`, `main.py`) | `python -m etl.main` |
-| **2. Pipeline Gold (`pipeline/` + `main.py`)** | Extrai do Neon (ou planilhas) + 4 APIs públicas, limpa, calcula índices, cobertura, DiD e grava com trava *Write-Audit-Publish* | `python main.py` ou `python -m pipeline` |
-| **3. App com login + Assistente IA (`app/` + `streamlit_app.py`)** | Painel Streamlit com 3 perfis (`gestor`, `gerente_ds`, `agente`), mapa, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `streamlit run streamlit_app.py` ou `abrir_app.bat` |
-| **4. Servidor MCP (`mcp_server/`)** | Servidor FastMCP (`@mcp.tool`) + OpenAI/DeepSeek sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python -m mcp_server.servidor` ou `fastmcp dev inspector mcp_server/servidor.py` |
+| **1. Ingestão Bronze → Silver (`src/etl/`)** | CSVs + API Open-Meteo (`chuva`) → **MongoDB Atlas (Bronze)** → **PySpark** → **Neon PostgreSQL (Silver)**, orquestrado com Prefect | `python src/etl/main.py` |
+| **2. Pipeline Gold (`src/pipeline/` + `main.py`)** | Extrai do Neon (ou planilhas) + 4 APIs públicas, limpa, calcula índices, cobertura, DiD e grava com trava *Write-Audit-Publish* | `python main.py` |
+| **3. App com login + Assistente IA (`src/app/` + `streamlit_app.py`)** | Painel Streamlit com 3 perfis (`gestor`, `gerente_ds`, `agente`), mapa, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `streamlit run streamlit_app.py` ou `scripts/abrir_app.bat` |
+| **4. Servidor MCP (`src/mcp_server/`)** | Servidor FastMCP (`@mcp.tool`) + OpenAI/DeepSeek sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python src/mcp_server/servidor.py` ou `fastmcp dev inspector src/mcp_server/servidor.py` |
 | **Relatório Quarto & Página web** | EDA em R/ggplot2 (`reports/relatorio-eda.html`) e página única estática para apresentação (`data/processed/miravec_app.html`) | `quarto render reports/relatorio-eda.qmd` |
 
-> **Para rodar:** siga o [COMO-EXECUTAR.md](COMO-EXECUTAR.md). No Windows: dois cliques em
-> `executar_windows.bat` (gera tudo) e depois em `abrir_app.bat`.
+> **Para rodar:** siga o [docs/COMO-EXECUTAR.md](docs/COMO-EXECUTAR.md). No Windows: dois cliques em
+> `scripts/executar_windows.bat` (gera tudo) e depois em `scripts/abrir_app.bat`.
 >
 > **Para entender o código:** comece por [docs/README.md](docs/README.md), o mapa da
 > documentação; o pipeline etapa por etapa está em [docs/pipeline.md](docs/pipeline.md).
@@ -127,22 +127,22 @@ explicar o pipeline: o diagrama acima e `docs/pipeline.md` ("as oito etapas em u
 
 ## Como executar
 
-**Passo a passo: [COMO-EXECUTAR.md](COMO-EXECUTAR.md).** Copie [`.env.example`](.env.example) para `.env.local` com suas credenciais locais (`.env.local` nunca vai para o GitHub):
+**Passo a passo: [docs/COMO-EXECUTAR.md](docs/COMO-EXECUTAR.md).** Copie [`.env.example`](.env.example) para `.env.local` com suas credenciais locais (`.env.local` nunca vai para o GitHub):
 
 ```bash
 pip install -r requirements.txt
 # dados em data/raw/ (ver data/raw/README.md) ou o .env.local do Neon
 
-python -m etl.main                         # Camada 1 (opcional): CSV -> MongoDB -> PySpark -> Neon
-python -m pipeline.extracao.externas       # APIs externas: InfoDengue, Open-Meteo, IBGE, INMET
-python main.py                             # Camada 2: Neon (ou planilhas) -> SQLite Gold (ou python -m pipeline)
-python app/criar_usuarios.py --demo        # só na primeira vez
-streamlit run streamlit_app.py             # Camada 3: Dashboard + Assistente IA
-python -m mcp_server.servidor              # Camada 4: Servidor MCP via stdio
+python src/etl/main.py                                    # Camada 1 (opcional): CSV + Open-Meteo -> Mongo -> PySpark -> Neon
+PYTHONPATH=src python -m pipeline.extracao.externas       # APIs externas: InfoDengue, Open-Meteo, IBGE, INMET
+python main.py                                            # Camada 2: Neon (ou planilhas) -> SQLite Gold
+python src/app/criar_usuarios.py --demo                   # só na primeira vez
+streamlit run streamlit_app.py                            # Camada 3: Dashboard + Assistente IA
+python src/mcp_server/servidor.py                         # Camada 4: Servidor MCP via stdio
 
-python -m pytest -q                        # suíte completa (pipeline, app e MCP)
-python tests/conferencia_manual_indices.py # IPO e IDO à mão
-quarto render reports/relatorio-eda.qmd    # relatório (R com dplyr, ggplot2, patchwork, sf)
+python -m pytest -q                                       # suíte completa (pipeline, app e MCP)
+python tests/conferencia_manual_indices.py                # IPO e IDO à mão
+quarto render reports/relatorio-eda.qmd                   # relatório (R com dplyr, ggplot2, patchwork, sf)
 ```
 
 Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
@@ -153,10 +153,10 @@ Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
 
 | Camada | Tecnologia | Responsabilidade | Entrada | Saída | Onde |
 |---|---|---|---|---|---|
-| 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | CSV → MongoDB (bronze) → PySpark (com `latitude_texto`/`longitude_texto`) → Neon (silver) | CSVs locais (`data/raw/etl/`) | `monitoramento`, `cadastro` no Neon | `etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
-| 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `pipeline/`, `main.py` |
-| 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `app/`, `streamlit_app.py`, `docs/app.md` |
-| 4 · Servidor MCP | Python / FastMCP / OpenAI SDK | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `mcp_server/`, `docs/mcp-agente.md` |
+| 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | CSV + Open-Meteo (`chuva`) → MongoDB (bronze) → PySpark (com `latitude_texto`/`longitude_texto`) → Neon (silver) | CSVs locais (`data/raw/etl/`) + Open-Meteo | `cadastro`, `monitoramento`, `chuva` no Neon | `src/etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
+| 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `src/pipeline/`, `main.py` |
+| 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `src/app/`, `streamlit_app.py`, `docs/app.md` |
+| 4 · Servidor MCP | Python / FastMCP / OpenAI SDK | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `src/mcp_server/`, `docs/mcp-agente.md` |
 | EDA & Página estática | R (Quarto + ggplot2) / HTML + Vega-Lite | Relatório analítico e página única sem servidor | `data/processed/*.csv` | `reports/relatorio-eda.html`, `miravec_app.html` | `reports/`, `web/`, `notebooks/` |
 
 ## Backlog → evidência
@@ -165,9 +165,9 @@ O status no Notion precisa ser atualizado pelo grupo.
 
 | Épico | Situação | Evidência |
 |---|---|---|
-| Fundação técnica do repositório | feito | `data/raw`, `data/processed`, `pipeline`, `reports`; `.gitignore`; `requirements.txt` |
+| Fundação técnica do repositório | feito | `data/raw`, `data/processed`, `src/pipeline`, `reports`; `.gitignore`; `requirements.txt` |
 | Dicionário de dados do case | feito | `docs/dicionario-de-dados.md` (tipo, granularidade, unidade, tarefa por variável; fontes externas); `docs/inventario_edl.py` |
-| Pipeline de preparação | feito, **em Python** (o backlog pede R e tidyverse; decisão do grupo em 28/11/2026, item 41; combinar com o professor) | `pipeline/`, `docs/pipeline.md`, `DECISOES-DE-LIMPEZA.md`; IPO e IDO conferidos à mão |
+| Pipeline de preparação | feito, **em Python** (o backlog pede R e tidyverse; decisão do grupo em 28/11/2026, item 41; combinar com o professor) | `src/pipeline/`, `docs/pipeline.md`, `docs/DECISOES-DE-LIMPEZA.md`; IPO e IDO conferidos à mão |
 | Análise exploratória e relatório Quarto | feito (em R) | `reports/relatorio-eda.qmd` e `.html` |
 | Visualização exploratória em Python | feito | `notebooks/serie_ovitrampas.ipynb` |
 | Página web de visualização | feito | `web/`, mapa em Vega-Lite validado no schema |
@@ -181,38 +181,35 @@ O status no Notion precisa ser atualizado pelo grupo.
 ```
 .
 ├── .env.example             modelo de variáveis (Neon, MongoDB, OpenAI/DeepSeek)
-├── main.py                  ponto de entrada do pipeline (python main.py)
+├── main.py                  ponto de entrada do pipeline Gold (python main.py)
 ├── streamlit_app.py         ponto de entrada do dashboard (streamlit run streamlit_app.py)
-├── COMO-EXECUTAR.md, README.md, DECISOES-DE-LIMPEZA.md
-├── executar_windows.bat     dois cliques: baixa as fontes externas, roda o pipeline, abre a página
-├── abrir_app.bat            dois cliques: abre o app com login
+├── README.md                visão geral, arquitetura e execução
 ├── requirements.txt         pacotes de Python
-├── etl/                     Camada 1 — Bronze (MongoDB) -> PySpark -> Silver (Neon)
-│   ├── extract.py           leitura dos CSVs locais (fora do Git por LGPD)
-│   ├── transform.py         transformação PySpark + latitude_texto/longitude_texto
-│   ├── load.py              gravação no MongoDB e COPY no Neon
-│   └── main.py              flow Prefect etl-ovitrampas
-├── pipeline/                Camada 2 — python -m pipeline (ou python main.py)
-│   ├── __main__.py          as 8 etapas, na ordem
-│   ├── config.py            caminhos e todas as regras numéricas
-│   ├── util.py              chaves, coordenadas (7 formatos), datas, haversine
-│   ├── extracao/            planilhas.py, neon.py (e carregador), externas.py (APIs)
-│   ├── tratamento.py        uma função por regra de limpeza
-│   ├── indices.py           IPO, IDO, tempo do processo
-│   ├── cobertura.py         ovitrampa × EDL
-│   ├── mapa.py              ponto quente, ranking, persistência, mapa de calor, GeoJSON
-│   ├── eficacia.py          diferença em diferenças, raio, placebo
-│   ├── contexto.py          casos, chuva e população ao lado do IDO
-│   ├── qualidade.py         diagnóstico, 11 verificações, auditoria
-│   ├── saidas.py            pontos do mapa do app, página web
-│   └── carga.py             SHA-256, SQLite, catálogo
-├── app/                     Camada 3 — app com login e Assistente IA (Streamlit)
-├── mcp_server/              Camada 4 — servidor MCP (FastMCP + BancoNeon/BancoSQLite + AssistenteGPT)
+├── pytest.ini               configuração do pytest (pythonpath = src .)
+├── src/                     todo o código Python organizado em 4 camadas
+│   ├── etl/                 Camada 1 — Bronze (MongoDB) -> PySpark -> Silver (Neon)
+│   │   ├── extract.py       CSVs locais (LGPD) + API Open-Meteo (chuva diária)
+│   │   ├── transform.py     PySpark + latitude_texto/longitude_texto + chuva
+│   │   ├── load.py          gravação no MongoDB e COPY no Neon
+│   │   └── main.py          flow Prefect etl-ovitrampas
+│   ├── pipeline/            Camada 2 — Silver/planilhas + 4 APIs -> Gold (SQLite/CSV)
+│   │   ├── __main__.py      as 8 etapas, na ordem
+│   │   ├── config.py        caminhos e regras numéricas
+│   │   ├── util.py          chaves, coordenadas (7 formatos), datas, haversine
+│   │   ├── extracao/        planilhas.py, neon.py (e carregador), externas.py (APIs)
+│   │   ├── tratamento.py    uma função por regra de limpeza
+│   │   ├── analise/         indices.py, cobertura.py, mapa.py, eficacia.py, contexto.py
+│   │   ├── qualidade.py     diagnóstico, 11 verificações, auditoria
+│   │   ├── saidas.py        pontos do mapa do app, página web
+│   │   └── carga.py         SHA-256, SQLite, catálogo
+│   ├── app/                 Camada 3 — app com login e Assistente IA (Streamlit)
+│   └── mcp_server/          Camada 4 — servidor MCP (FastMCP + BancoNeon/SQLite + AssistenteGPT)
+├── scripts/                 atalhos Windows (executar_windows.bat, abrir_app.bat)
 ├── web/                     modelos HTML da página e do mapa
 ├── reports/                 relatório Quarto (.qmd em R e .html)
 ├── notebooks/               notebook (matplotlib e seaborn)
 ├── tests/                   pipeline/ (fixtures das APIs), app/, mcp/, conferências, web/
-├── docs/                    arquitetura, pipeline, app, mcp-agente, dicionário, acessibilidade, roadmap
+├── docs/                    COMO-EXECUTAR, DECISOES-DE-LIMPEZA, arquitetura, pipeline, app, mcp-agente
 ├── data/raw/                planilhas da GEVACZ e respostas das APIs (não versionadas)
 ├── data/processed/          saída do pipeline (não versionada)
 └── logs/                    um log por execução (não versionado)
@@ -253,5 +250,6 @@ de lacuna levaria a recomendar uma EDL onde já existe uma (itens 9 e 17 de
 - [docs/README.md](docs/README.md): mapa da documentação e glossário
 - [docs/mcp-agente.md](docs/mcp-agente.md): servidor MCP e Assistente IA no dashboard
 - [docs/roteiro-slides-sr2.md](docs/roteiro-slides-sr2.md): roteiro técnico para apresentação da SR2 (Engenharia de Dados)
-- `DECISOES-DE-LIMPEZA.md`: cada tratamento e por quê (45 itens)
+- [docs/DECISOES-DE-LIMPEZA.md](docs/DECISOES-DE-LIMPEZA.md): cada tratamento e por quê (45 itens)
+- [docs/COMO-EXECUTAR.md](docs/COMO-EXECUTAR.md): passo a passo completo de execução
 - `docs/dicionario-de-dados.md`, `docs/acessibilidade.md`, `docs/validacao/roteiro-teste-gevacz.md`

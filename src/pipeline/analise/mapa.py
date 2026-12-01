@@ -11,9 +11,9 @@ import json
 import numpy as np
 import pandas as pd
 
-from .config import (DIR_MAPA, DIR_SAIDA, DS_ROMANO, EPSG_UTM, JANELA_MAPA_DIAS, MIN_ARMADILHAS_CELULA,
-                     QUANTIL_QUENTE, RAIO_PADRAO_M, TAMANHO_CELULA_M, TEMPLATE_MAPA,
-                     TOLERANCIA_LIMITE_M)
+from ..config import (DIR_MAPA, DIR_SAIDA, DS_ROMANO, EPSG_UTM, JANELA_MAPA_DIAS, MIN_ARMADILHAS_CELULA,
+                      QUANTIL_QUENTE, RAIO_PADRAO_M, TAMANHO_CELULA_M, TEMPLATE_MAPA,
+                      TOLERANCIA_LIMITE_M)
 from .indices import calcular_indices
 
 

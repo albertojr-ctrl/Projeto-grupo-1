@@ -271,7 +271,7 @@ def testar():
             tem = con.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'cadastro' "
                               "AND column_name IN ('latitude_texto', 'longitude_texto')").fetchone()[0] == 2
             print("  cadastro com latitude_texto e longitude_texto (coordenadas completas)" if tem else
-                  "  cadastro SEM latitude_texto: use etl/transform.py (PySpark com latitude_texto/longitude_texto)")
+                  "  cadastro SEM latitude_texto: use src/etl/transform.py (PySpark com latitude_texto/longitude_texto)")
 
 
 if __name__ == "__main__":

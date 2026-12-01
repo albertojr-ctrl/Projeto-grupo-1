@@ -1,14 +1,16 @@
-"""Orquestrador Prefect da Camada 1: CSV -> Bronze (MongoDB) -> PySpark -> Silver (Neon)."""
+"""Orquestrador Prefect da Camada 1: CSV/Open-Meteo -> Bronze (MongoDB) -> PySpark -> Silver (Neon)."""
 
 from __future__ import annotations
 
-import os
 import sys
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
-# permite rodar tanto "python etl/main.py" quanto "python -m etl.main"
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# permite rodar tanto "python src/etl/main.py" quanto "PYTHONPATH=src python -m etl.main"
+_DIR_SRC = Path(__file__).resolve().parents[1]
+if str(_DIR_SRC) not in sys.path:
+    sys.path.insert(0, str(_DIR_SRC))
 
 
 def _silenciar_connection_reset_windows():
@@ -40,6 +42,7 @@ from etl.transform import Transform  # noqa: E402
 TABELAS = {
     "cadastro": "cadastro_2026.csv",
     "monitoramento": "monitoramento.csv",
+    "chuva": "api",
 }
 HORA_EXECUCAO = 6
 
@@ -50,9 +53,12 @@ def etl_ovitrampas():
     transformador = Transform()
     carregamento = Load()
 
-    for nome, arquivo in TABELAS.items():
+    for nome, fonte in TABELAS.items():
         print(f"--- ETL: {nome} ---")
-        dados_bronze = extrator.extract_csv(arquivo)
+        if fonte == "api":
+            dados_bronze = extrator.extract_api()
+        else:
+            dados_bronze = extrator.extract_csv(fonte)
         carregamento.load_mongo(dados_bronze, "OVITRAMPAS", nome)
         dados_silver_spark = transformador.transform_to_silver(nome)
         dados_silver = transformador.spark_para_pandas(dados_silver_spark)

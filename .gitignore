@@ -3,7 +3,7 @@ data/raw/*
 !data/raw/README.md
 data/processed/*
 !data/processed/.gitkeep
-etl/*.csv
+src/etl/*.csv
 
 # R (só o relatório Quarto)
 .Rproj.user

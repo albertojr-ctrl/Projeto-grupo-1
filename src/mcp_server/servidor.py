@@ -23,7 +23,7 @@ except ImportError:  # permite executar `python mcp_server/servidor.py` diretame
     from assistente import MODELO_PADRAO, AssistenteGPT
     from banco import BancoComLimite, BancoSQLiteComLimite
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = Path(__file__).resolve().parents[2]
 BANCO_SQLITE_PADRAO = RAIZ / "data" / "processed" / "miravec.sqlite"
 
 for _arq in (RAIZ / ".env.local", RAIZ / ".env"):

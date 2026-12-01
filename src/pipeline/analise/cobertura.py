@@ -7,8 +7,8 @@ coordenada: aí é "desconhecida", porque pode haver uma estação ao lado que o
 import numpy as np
 import pandas as pd
 
-from .config import RAIO_PADRAO_M
-from .util import chave_bairro, matriz_distancias
+from ..config import RAIO_PADRAO_M
+from ..util import chave_bairro, matriz_distancias
 
 
 def armadilhas(tidy):

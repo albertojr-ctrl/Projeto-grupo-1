@@ -21,9 +21,11 @@ import pandas as pd
 import streamlit as st
 
 _DIR_APP = Path(__file__).resolve().parent
-_RAIZ = _DIR_APP.parent
-sys.path.insert(0, str(_DIR_APP))
-sys.path.insert(0, str(_RAIZ))
+_DIR_SRC = _DIR_APP.parent
+if str(_DIR_APP) not in sys.path:
+    sys.path.insert(0, str(_DIR_APP))
+if str(_DIR_SRC) not in sys.path:
+    sys.path.insert(0, str(_DIR_SRC))
 
 import auth  # noqa: E402
 import dados  # noqa: E402

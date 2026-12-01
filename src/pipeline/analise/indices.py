@@ -9,7 +9,7 @@ A série no tempo usa a data real de coleta, não o número do ciclo: os ciclos 
 import numpy as np
 import pandas as pd
 
-from .config import LATENCIA_MAX_D
+from ..config import LATENCIA_MAX_D
 
 
 def calcular_indices(l, por=None):

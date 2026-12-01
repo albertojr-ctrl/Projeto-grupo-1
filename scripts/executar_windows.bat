@@ -2,7 +2,8 @@
 rem MIRAVEC - roda o pipeline e abre a pagina de resultados (Windows). De dois cliques.
 rem Precisa do Python 3.10+ (python.org, marque "Add python.exe to PATH" na instalacao).
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
+set "PYTHONPATH=%CD%\src"
 
 echo ==============================================================
 echo  MIRAVEC - pipeline
@@ -22,7 +23,7 @@ if not exist "data\raw\TOTAL DE EDL POR DS.xlsx" (
   echo [ERRO] As planilhas da GEVACZ nao estao em data\raw\ dentro desta pasta.
   echo O arquivo "TOTAL DE EDL POR DS.xlsx" precisa estar em:
   echo   %CD%\data\raw\
-  echo Veja a parte 1 de COMO-EXECUTAR.md.
+  echo Veja docs\COMO-EXECUTAR.md.
   goto fim_erro
 )
 :dados_ok
@@ -36,10 +37,10 @@ if exist ".env.local" set "NEON=--neon"
 python -m pipeline.extracao.externas %NEON%
 echo.
 echo Passo 3 de 3: rodando o pipeline (menos de 1 minuto)...
-python -m pipeline || goto fim_erro
+python main.py || goto fim_erro
 
 echo.
-echo Pronto. Abrindo a pagina de resultados. Para o app com login: abrir_app.bat
+echo Pronto. Abrindo a pagina de resultados. Para o app com login: scripts\abrir_app.bat
 start "" "data\processed\miravec_app.html"
 pause
 exit /b 0
@@ -47,6 +48,6 @@ exit /b 0
 :fim_erro
 echo.
 echo A execucao parou. Leia a mensagem acima e veja a secao
-echo "Se der erro" do arquivo COMO-EXECUTAR.md.
+echo "Se der erro" de docs\COMO-EXECUTAR.md.
 pause
 exit /b 1

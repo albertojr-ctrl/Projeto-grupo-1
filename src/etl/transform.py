@@ -14,7 +14,7 @@ from pymongo import MongoClient
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import DateType, LongType, StringType, StructField, StructType
 
-_RAIZ = Path(__file__).resolve().parent.parent
+_RAIZ = Path(__file__).resolve().parents[2]
 for _arq in (_RAIZ / ".env.local", _RAIZ / ".env"):
     if _arq.exists():
         load_dotenv(_arq, override=False)
@@ -104,9 +104,32 @@ class Transform:
             df = df.withColumn(col, F.to_date(F.trim(F.col(col)), "yyyy-MM-dd"))
         return df
 
+    def transform_chuva(self, df):
+        """Padroniza e tipa os dados de chuva diária da Open-Meteo em PySpark."""
+        renomear = {
+            "time": "data",
+            "precipitation_sum": "precipitacao_mm",
+            "rain_sum": "chuva_mm",
+            "precipitation_hours": "horas_precipitacao",
+        }
+        for orig, novo in renomear.items():
+            if orig in df.columns:
+                df = df.withColumnRenamed(orig, novo)
+        df = self.para_data(df, ["data"])
+        df = self.para_decimal(df, ["precipitacao_mm", "chuva_mm", "horas_precipitacao", "latitude", "longitude"])
+        df = self.para_texto(df, ["unidade_precipitacao"])
+        df = df.withColumn("cidade", F.lit("RECIFE"))
+        df = df.dropna(subset=["data", "precipitacao_mm"]).dropDuplicates(["data"]).sort("data")
+        return df
+
     def transform_to_silver(self, tabela: str):
         """Lê o bronze, transforma com a API de DataFrame do Spark e devolve um DataFrame Spark."""
         df = self.bronze_para_spark(self.ler_bronze(tabela))
+
+        if tabela == "chuva":
+            df = self.transform_chuva(df)
+            print(f"dados de '{tabela}' transformados em silver (PySpark)! {df.count()} linhas")
+            return df
 
         df = self.para_texto(df, ["arquivo", "aba", "bairro", "id_ovt", "agente_matricula"])
         df = self.para_maiusculo(df, ["bairro", "id_ovt"])

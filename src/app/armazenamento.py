@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = Path(__file__).resolve().parents[2]
 SQLITE_APP = RAIZ / "data" / "app" / "miravec_app.sqlite"
 
 ESQUEMA = [

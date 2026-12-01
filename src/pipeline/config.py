@@ -4,7 +4,7 @@ Mudar um número aqui muda o resultado: registre o motivo em DECISOES-DE-LIMPEZA
 """
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
+RAIZ = Path(__file__).resolve().parents[2]
 DIR_BRUTOS = RAIZ / "data" / "raw"
 DIR_EXTERNAS = DIR_BRUTOS / "externas"          # respostas brutas das APIs externas
 DIR_SAIDA = RAIZ / "data" / "processed"

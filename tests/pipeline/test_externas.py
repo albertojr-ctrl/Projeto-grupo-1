@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pipeline import contexto
+from pipeline.analise import contexto
 from pipeline.extracao import externas
 
 F = Path(__file__).parent / "fixtures"
