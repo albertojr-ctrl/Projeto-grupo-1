@@ -8,15 +8,13 @@ leituras, ou das planilhas), cruza com dados públicos de casos, chuva e popula�
 duas perguntas: **onde instalar as próximas estações disseminadoras de larvicida (EDLs)** e
 **se as que já existem reduziram os ovos do mosquito**.
 
-| Peça | O que é | Como abrir |
+| Camada / Peça | O que é | Como abrir / rodar |
 |---|---|---|
-| **App com login + Assistente IA** (o produto) | Cada pessoa da GEVACZ entra com e-mail e senha e vê só o seu trabalho: o **gestor** vê o Recife e administra os usuários; o **gerente de distrito**, o seu DS; o **agente de campo**, as armadilhas dos seus bairros. Inclui Mapa, mapa de calor, onde instalar, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `abrir_app.bat` ou `streamlit run app/miravec_app.py` |
-| **Servidor MCP** | Servidor FastMCP (`@mcp.tool`) + OpenAI sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python -m mcp_server.servidor` ou `fastmcp dev inspector mcp_server/servidor.py` |
-| **Pipeline em Python** | Extrai, limpa, calcula, cruza e grava tudo com auditoria, em 8 etapas | `executar_windows.bat` ou `python -m pipeline` |
-| **Relatório Quarto** | A análise exploratória escrita, com 7 gráficos em ggplot2 (o único código em R) | `reports/relatorio-eda.html` |
-| **Página web** | Resultado numa página só, sem login, para apresentar | `data/processed/miravec_app.html` |
-
-O dashboard em Power BI foi **arquivado em 28/11/2026** (`bi/ARQUIVADO.md`).
+| **1. Ingestão Bronze → Silver (`etl/`)** | CSVs → **MongoDB Atlas (Bronze)** → **PySpark** → **Neon PostgreSQL (Silver)**, orquestrado com Prefect (`extract.py`, `transform.py`, `load.py`, `main.py`) | `python -m etl.main` |
+| **2. Pipeline Gold (`pipeline/` + `main.py`)** | Extrai do Neon (ou planilhas) + 4 APIs públicas, limpa, calcula índices, cobertura, DiD e grava com trava *Write-Audit-Publish* | `python main.py` ou `python -m pipeline` |
+| **3. App com login + Assistente IA (`app/` + `streamlit_app.py`)** | Painel Streamlit com 3 perfis (`gestor`, `gerente_ds`, `agente`), mapa, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `streamlit run streamlit_app.py` ou `abrir_app.bat` |
+| **4. Servidor MCP (`mcp_server/`)** | Servidor FastMCP (`@mcp.tool`) + OpenAI/DeepSeek sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python -m mcp_server.servidor` ou `fastmcp dev inspector mcp_server/servidor.py` |
+| **Relatório Quarto & Página web** | EDA em R/ggplot2 (`reports/relatorio-eda.html`) e página única estática para apresentação (`data/processed/miravec_app.html`) | `quarto render reports/relatorio-eda.qmd` |
 
 > **Para rodar:** siga o [COMO-EXECUTAR.md](COMO-EXECUTAR.md). No Windows: dois cliques em
 > `executar_windows.bat` (gera tudo) e depois em `abrir_app.bat`.
@@ -129,18 +127,20 @@ explicar o pipeline: o diagrama acima e `docs/pipeline.md` ("as oito etapas em u
 
 ## Como executar
 
-**Passo a passo: [COMO-EXECUTAR.md](COMO-EXECUTAR.md).** Resumo, a partir da raiz:
+**Passo a passo: [COMO-EXECUTAR.md](COMO-EXECUTAR.md).** Copie [`.env.example`](.env.example) para `.env.local` com suas credenciais locais (`.env.local` nunca vai para o GitHub):
 
 ```bash
 pip install -r requirements.txt
 # dados em data/raw/ (ver data/raw/README.md) ou o .env.local do Neon
 
-python -m pipeline.extracao.externas       # casos, chuva, população (precisa de internet)
-python -m pipeline                         # Neon se houver .env.local; senão, planilhas
+python -m etl.main                         # Camada 1 (opcional): CSV -> MongoDB -> PySpark -> Neon
+python -m pipeline.extracao.externas       # APIs externas: InfoDengue, Open-Meteo, IBGE, INMET
+python main.py                             # Camada 2: Neon (ou planilhas) -> SQLite Gold (ou python -m pipeline)
 python app/criar_usuarios.py --demo        # só na primeira vez
-streamlit run app/miravec_app.py
+streamlit run streamlit_app.py             # Camada 3: Dashboard + Assistente IA
+python -m mcp_server.servidor              # Camada 4: Servidor MCP via stdio
 
-python -m pytest -q                        # 62 testes
+python -m pytest -q                        # suíte completa (pipeline, app e MCP)
 python tests/conferencia_manual_indices.py # IPO e IDO à mão
 quarto render reports/relatorio-eda.qmd    # relatório (R com dplyr, ggplot2, patchwork, sf)
 ```
@@ -153,13 +153,11 @@ Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
 
 | Camada | Tecnologia | Responsabilidade | Entrada | Saída | Onde |
 |---|---|---|---|---|---|
-| Extração | Python / PySpark (ETL-GEVACZ) | Planilhas → MongoDB (bronze) → Neon (silver) | planilhas da GEVACZ | `monitoramento`, `cadastro` no Neon | repositório do ETL; correção em `integracao/etl-gevacz/` |
-| Preparação e análise | Python / pandas | Limpeza, índices, cruzamento espacial, eficácia, contexto, verificações | Neon (ou `data/raw/`) | `miravec.sqlite` e CSV em `data/processed/` | `pipeline/` |
-| Análise exploratória | R / Quarto + ggplot2 | Relatório de EDA, 7 gráficos, pergunta, limitações | `data/processed/*.csv` | `reports/relatorio-eda.html` | `reports/` |
-| Visualização exploratória | Python / matplotlib + seaborn | Série das ovitrampas, formato longo | `leituras_tidy.csv` | `reports/figuras_python/*.png` | `notebooks/` |
-| App com login | Python / Streamlit + pydeck + Altair | Perfis, recorte no servidor, mapa, contexto, pendências | `miravec.sqlite` + usuários no Neon | o app | `app/`, `docs/app.md` |
-| Página web | HTML + Vega-Lite | Resultado numa página, sem servidor | JSON embutido por `pipeline/saidas.py` | `miravec_app.html` | `web/` |
-| Dashboard (arquivado) | Power BI / DAX | Arquivado em 28/11/2026 | — | — | `bi/ARQUIVADO.md` |
+| 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | CSV → MongoDB (bronze) → PySpark (com `latitude_texto`/`longitude_texto`) → Neon (silver) | CSVs locais (`data/raw/etl/`) | `monitoramento`, `cadastro` no Neon | `etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
+| 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `pipeline/`, `main.py` |
+| 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `app/`, `streamlit_app.py`, `docs/app.md` |
+| 4 · Servidor MCP | Python / FastMCP / OpenAI SDK | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `mcp_server/`, `docs/mcp-agente.md` |
+| EDA & Página estática | R (Quarto + ggplot2) / HTML + Vega-Lite | Relatório analítico e página única sem servidor | `data/processed/*.csv` | `reports/relatorio-eda.html`, `miravec_app.html` | `reports/`, `web/`, `notebooks/` |
 
 ## Backlog → evidência
 
@@ -167,12 +165,11 @@ O status no Notion precisa ser atualizado pelo grupo.
 
 | Épico | Situação | Evidência |
 |---|---|---|
-| Fundação técnica do repositório | feito | `data/raw`, `data/processed`, `pipeline`, `reports`; `.gitignore`; `requirements.txt`; `REGISTRO-IA.md` |
+| Fundação técnica do repositório | feito | `data/raw`, `data/processed`, `pipeline`, `reports`; `.gitignore`; `requirements.txt` |
 | Dicionário de dados do case | feito | `docs/dicionario-de-dados.md` (tipo, granularidade, unidade, tarefa por variável; fontes externas); `docs/inventario_edl.py` |
 | Pipeline de preparação | feito, **em Python** (o backlog pede R e tidyverse; decisão do grupo em 28/11/2026, item 41; combinar com o professor) | `pipeline/`, `docs/pipeline.md`, `DECISOES-DE-LIMPEZA.md`; IPO e IDO conferidos à mão |
 | Análise exploratória e relatório Quarto | feito (em R) | `reports/relatorio-eda.qmd` e `.html` |
 | Visualização exploratória em Python | feito | `notebooks/serie_ovitrampas.ipynb` |
-| Dashboard de BI | arquivado em 28/11/2026 (`bi/ARQUIVADO.md`) | o que existe fica como histórico |
 | Página web de visualização | feito | `web/`, mapa em Vega-Lite validado no schema |
 | Acessibilidade e rigor visual | feito | `docs/acessibilidade.md` |
 | Validação com usuário real da GEVACZ | roteiro pronto; falta aplicar | `docs/validacao/roteiro-teste-gevacz.md` |
@@ -183,11 +180,19 @@ O status no Notion precisa ser atualizado pelo grupo.
 
 ```
 .
-├── COMO-EXECUTAR.md, README.md, CLAUDE.md, DECISOES-DE-LIMPEZA.md, REGISTRO-IA.md
+├── .env.example             modelo de variáveis (Neon, MongoDB, OpenAI/DeepSeek)
+├── main.py                  ponto de entrada do pipeline (python main.py)
+├── streamlit_app.py         ponto de entrada do dashboard (streamlit run streamlit_app.py)
+├── COMO-EXECUTAR.md, README.md, DECISOES-DE-LIMPEZA.md
 ├── executar_windows.bat     dois cliques: baixa as fontes externas, roda o pipeline, abre a página
 ├── abrir_app.bat            dois cliques: abre o app com login
 ├── requirements.txt         pacotes de Python
-├── pipeline/                python -m pipeline
+├── etl/                     Camada 1 — Bronze (MongoDB) -> PySpark -> Silver (Neon)
+│   ├── extract.py           leitura dos CSVs locais (fora do Git por LGPD)
+│   ├── transform.py         transformação PySpark + latitude_texto/longitude_texto
+│   ├── load.py              gravação no MongoDB e COPY no Neon
+│   └── main.py              flow Prefect etl-ovitrampas
+├── pipeline/                Camada 2 — python -m pipeline (ou python main.py)
 │   ├── __main__.py          as 8 etapas, na ordem
 │   ├── config.py            caminhos e todas as regras numéricas
 │   ├── util.py              chaves, coordenadas (7 formatos), datas, haversine
@@ -201,15 +206,13 @@ O status no Notion precisa ser atualizado pelo grupo.
 │   ├── qualidade.py         diagnóstico, 11 verificações, auditoria
 │   ├── saidas.py            pontos do mapa do app, página web
 │   └── carga.py             SHA-256, SQLite, catálogo
-├── app/                     app com login e Assistente IA (Streamlit)
-├── mcp_server/              servidor MCP (FastMCP + BancoNeon/BancoSQLite + AssistenteGPT)
+├── app/                     Camada 3 — app com login e Assistente IA (Streamlit)
+├── mcp_server/              Camada 4 — servidor MCP (FastMCP + BancoNeon/BancoSQLite + AssistenteGPT)
 ├── web/                     modelos HTML da página e do mapa
 ├── reports/                 relatório Quarto (.qmd em R e .html)
 ├── notebooks/               notebook (matplotlib e seaborn)
-├── tests/                   pipeline/ (com fixtures das APIs), app/, conferências, web/
-├── docs/                    arquitetura, pipeline, app, dicionário, acessibilidade, roadmap
-├── integracao/etl-gevacz/   correção do ETL para guardar o texto da coordenada
-├── bi/                      Power BI (ARQUIVADO)
+├── tests/                   pipeline/ (fixtures das APIs), app/, mcp/, conferências, web/
+├── docs/                    arquitetura, pipeline, app, mcp-agente, dicionário, acessibilidade, roadmap
 ├── data/raw/                planilhas da GEVACZ e respostas das APIs (não versionadas)
 ├── data/processed/          saída do pipeline (não versionada)
 └── logs/                    um log por execução (não versionado)
@@ -251,5 +254,4 @@ de lacuna levaria a recomendar uma EDL onde já existe uma (itens 9 e 17 de
 - [docs/mcp-agente.md](docs/mcp-agente.md): servidor MCP e Assistente IA no dashboard
 - [docs/roteiro-slides-sr2.md](docs/roteiro-slides-sr2.md): roteiro técnico para apresentação da SR2 (Engenharia de Dados)
 - `DECISOES-DE-LIMPEZA.md`: cada tratamento e por quê (45 itens)
-- `REGISTRO-IA.md`: uso de IA no desenvolvimento e como foi conferido
 - `docs/dicionario-de-dados.md`, `docs/acessibilidade.md`, `docs/validacao/roteiro-teste-gevacz.md`
