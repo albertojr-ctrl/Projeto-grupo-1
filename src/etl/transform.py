@@ -125,6 +125,26 @@ class Transform:
         df = df.dropna(subset=["data", "precipitacao_mm"]).dropDuplicates(["data"]).sort("data")
         return df
 
+    def transform_dengue(self, df):
+        """Padroniza e tipa os casos semanais do InfoDengue em PySpark."""
+        # data_iniSE chega em milissegundos (epoch) ou texto ISO
+        bruto = F.trim(F.col("data_iniSE"))
+        epoch_seg = (bruto.cast("double") / F.lit(1000.0)).cast("timestamp")
+        df = df.withColumn("semana", F.coalesce(F.to_date(bruto, "yyyy-MM-dd"), F.to_date(epoch_seg)))
+        colunas_int = [c for c in ("SE", "casos", "nivel") if c in df.columns]
+        colunas_dec = [c for c in ("casos_est", "p_inc100k", "Rt") if c in df.columns]
+        df = self.para_inteiro(df, colunas_int)
+        df = self.para_decimal(df, colunas_dec)
+        renomear = {"SE": "semana_epi", "p_inc100k": "incidencia_100k", "Rt": "rt"}
+        for orig, novo in renomear.items():
+            if orig in df.columns:
+                df = df.withColumnRenamed(orig, novo)
+        if "doenca" in df.columns:
+            df = self.para_texto(df, ["doenca"])
+        selecao = [c for c in ("semana", "semana_epi", "doenca", "casos", "casos_est", "incidencia_100k", "nivel", "rt")
+                   if c in df.columns]
+        return df.select(*selecao).dropna(subset=["semana"]).dropDuplicates(["semana"]).sort("semana")
+
     @task(cache_policy=NO_CACHE)
     def transform_to_silver(self, tabela: str):
         """Lê o bronze, transforma com a API de DataFrame do Spark e devolve um DataFrame Spark."""
@@ -132,6 +152,11 @@ class Transform:
 
         if tabela == "chuva":
             df = self.transform_chuva(df)
+            print(f"dados de '{tabela}' transformados em silver (PySpark)! {df.count()} linhas")
+            return df
+
+        if tabela == "casos_dengue":
+            df = self.transform_dengue(df)
             print(f"dados de '{tabela}' transformados em silver (PySpark)! {df.count()} linhas")
             return df
 

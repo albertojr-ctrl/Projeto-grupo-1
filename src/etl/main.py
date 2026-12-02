@@ -1,4 +1,4 @@
-"""Orquestrador Prefect da Camada 1: CSV/Open-Meteo -> Bronze (MongoDB) -> PySpark -> Silver (Neon)."""
+"""Orquestrador Prefect da Camada 1: APIs/CSVs -> Bronze (JSON + MongoDB) -> PySpark -> Silver (SQLite + Neon)."""
 
 from __future__ import annotations
 
@@ -38,10 +38,11 @@ from etl.extract import Extract  # noqa: E402
 from etl.load import Load  # noqa: E402
 from etl.transform import Transform  # noqa: E402
 
-TABELAS = {
+FONTES = {
+    "chuva": "openmeteo",
+    "casos_dengue": "infodengue",
     "cadastro": "cadastro_2026.csv",
     "monitoramento": "monitoramento.csv",
-    "chuva": "api",
 }
 HORA_EXECUCAO = 6
 
@@ -52,15 +53,23 @@ def etl_ovitrampas():
     transformador = Transform()
     carregamento = Load()
 
-    for nome, fonte in TABELAS.items():
+    for nome, origem in FONTES.items():
         print(f"--- ETL: {nome} ---")
-        if fonte == "api":
+        if origem == "openmeteo":
             dados_bronze = extrator.extract_api()
+        elif origem == "infodengue":
+            dados_bronze = extrator.extract_infodengue()
         else:
-            dados_bronze = extrator.extract_csv(fonte)
+            if not extrator.tem_csv(origem):
+                print(f"AVISO: '{origem}' ausente em data/raw/etl/ (LGPD); pulando '{nome}'.")
+                continue
+            dados_bronze = extrator.extract_csv(origem)
+
+        carregamento.load_json(nome, dados_bronze)
         carregamento.load_mongo(dados_bronze, "OVITRAMPAS", nome)
         dados_silver_spark = transformador.transform_to_silver(nome)
         dados_silver = transformador.spark_para_pandas(dados_silver_spark)
+        carregamento.load_sqlite(dados_silver, nome)
         carregamento.load_neon(dados_silver, nome)
 
     print("ETL finalizado!")

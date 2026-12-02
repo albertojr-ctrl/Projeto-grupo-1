@@ -431,20 +431,18 @@ def pagina_assistente() -> None:
     fonte_escolhida = "Banco analítico MIRAVEC (SQLite)"
     url_neon = os.environ.get("NEON") or os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED")
     if u.perfil == "gestor" and url_neon:
-        fonte_escolhida = st.radio(
-            "Fonte consultada pelo agente",
-            ["Banco analítico MIRAVEC (SQLite)", "Banco Neon (PostgreSQL)"],
-            horizontal=True,
-        )
+        opcoes = ["Banco analítico MIRAVEC (SQLite)", "Banco Neon (PostgreSQL)"]
+        padrao = 0 if dados.BANCO_PIPELINE.exists() else 1
+        fonte_escolhida = st.radio("Fonte consultada pelo agente", opcoes, index=padrao, horizontal=True)
 
     try:
         db = _obter_banco_assistente(u, fonte_escolhida)
-    except FileNotFoundError as e:
-        st.error(str(e))
+        tabelas = db.listar_tabelas()
+    except Exception as e:
+        st.error(f"Não foi possível conectar à fonte selecionada: {e}")
         return
 
     with st.expander("Explorar ferramentas MCP (somente leitura)", expanded=False):
-        tabelas = db.listar_tabelas()
         if not tabelas:
             st.info("Nenhuma tabela disponível neste recorte.")
         else:

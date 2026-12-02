@@ -10,11 +10,20 @@ duas perguntas: **onde instalar as próximas estações disseminadoras de larvic
 
 | Camada / Peça | O que é | Como abrir / rodar |
 |---|---|---|
-| **1. Ingestão Bronze → Silver (`src/etl/`)** | CSVs + API Open-Meteo (`chuva`) → **MongoDB Atlas (Bronze)** → **PySpark** → **Neon PostgreSQL (Silver)**, orquestrado com Prefect | `python src/etl/main.py` |
+| **1. Ingestão Bronze → Silver (`src/etl/`)** | APIs públicas (**Open-Meteo** + **InfoDengue**) e CSVs da GEVACZ → **JSON + MongoDB Atlas (Bronze)** → **PySpark** → **SQLite + Neon PostgreSQL (Silver)**, orquestrado com **Prefect** | `python main.py --etl` (ou `python src/etl/main.py`) |
 | **2. Pipeline Gold (`src/pipeline/` + `main.py`)** | Extrai do Neon (ou planilhas) + 4 APIs públicas, limpa, calcula índices, cobertura, DiD e grava com trava *Write-Audit-Publish* | `python main.py` |
-| **3. App com login + Assistente IA (`src/app/` + `streamlit_app.py`)** | Painel Streamlit com 3 perfis (`gestor`, `gerente_ds`, `agente`), mapa, contexto, pendências e **Assistente IA** (text-to-SQL somente leitura) | `streamlit run streamlit_app.py` ou `scripts/abrir_app.bat` |
-| **4. Servidor MCP (`src/mcp_server/`)** | Servidor FastMCP (`@mcp.tool`) + OpenAI/DeepSeek sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python src/mcp_server/servidor.py` ou `fastmcp dev inspector src/mcp_server/servidor.py` |
+| **3. App com login + Assistente IA (`src/app/` + `streamlit_app.py`)** | Painel Streamlit com 3 perfis (`gestor`, `gerente_ds`, `agente`), mapa acessível, contexto, pendências e **Assistente IA (DeepSeek)** | `streamlit run streamlit_app.py` ou `scripts/abrir_app.bat` |
+| **4. Servidor MCP (`src/mcp_server/`)** | Servidor **FastMCP** (`@mcp.tool`) + **DeepSeek** (`deepseek-v4.1-flash-1017`) sobre o Neon ou `miravec.sqlite` em modo somente leitura | `python src/mcp_server/servidor.py` ou `fastmcp dev inspector src/mcp_server/servidor.py` |
 | **Relatório Quarto & Página web** | EDA em R/ggplot2 (`reports/relatorio-eda.html`) e página única estática para apresentação (`data/processed/miravec_app.html`) | `quarto render reports/relatorio-eda.qmd` |
+
+### Resumo das camadas do ETL (`src/etl/`)
+
+| Camada | Arquivo | Responsabilidade |
+|---|---|---|
+| **Extract** | [`src/etl/extract.py`](src/etl/extract.py) | Extrai dados das APIs públicas (**Open-Meteo** e **InfoDengue**) e dos CSVs locais da GEVACZ |
+| **Transform** | [`src/etl/transform.py`](src/etl/transform.py) | Lê a camada Bronze no MongoDB e converte cada série em DataFrames tipados com **PySpark** |
+| **Load** | [`src/etl/load.py`](src/etl/load.py) | Grava os dados em **JSON**, **MongoDB Atlas** (Bronze), **SQLite** local e **Neon PostgreSQL** (Silver) |
+| **Orquestração** | [`src/etl/main.py`](src/etl/main.py) / [`main.py`](main.py) | Encadeia todas as etapas com **Prefect** (`@flow`, `@task`, `exponential_backoff`, `.serve()` com `Cron`) |
 
 > **Para rodar:** siga o [docs/COMO-EXECUTAR.md](docs/COMO-EXECUTAR.md). No Windows: dois cliques em
 > `scripts/executar_windows.bat` (gera tudo) e depois em `scripts/abrir_app.bat`.
