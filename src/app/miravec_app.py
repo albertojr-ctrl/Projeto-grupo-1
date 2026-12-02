@@ -286,9 +286,9 @@ def pagina_conta() -> None:
     st.write(f"Perfil: {u.perfil_nome} · Recorte: {u.area}")
     tela_trocar_senha(u, obrigatoria=False)
 
-# cores do mapa: faixa do IDO em sequência clara -> escura (legível por daltônicos), EDL em azul
-CORES_CLASSE = {0: [158, 158, 158], 1: [254, 232, 200], 2: [253, 187, 132], 3: [227, 74, 51],
-                4: [127, 0, 0], 5: [42, 120, 214]}
+# paleta acessível testada para daltonismo e contraste (docs/acessibilidade.md): laranja claro -> escuro, EDL em azul
+CORES_CLASSE = {0: [185, 189, 181], 1: [236, 149, 98], 2: [224, 112, 58], 3: [192, 76, 27],
+                4: [138, 53, 16], 5: [42, 120, 214]}
 
 
 def pagina_mapa() -> None:
@@ -312,14 +312,14 @@ def pagina_mapa() -> None:
         g["poligono"] = [[[a, b], [c, b], [c, d], [a, d]] for a, b, c, d in
                          zip(g.lon_min, g.lat_min, g.lon_max, g.lat_max)]
         camadas.append(pdk.Layer("PolygonLayer", g, get_polygon="poligono", get_fill_color="cor",
-                                 get_line_color=[80, 80, 80, 120], line_width_min_pixels=1, pickable=True))
+                                 get_line_color=[71, 82, 76, 140], line_width_min_pixels=1, pickable=True))
         dica = "IDO {ido} · {armadilhas} armadilhas · {quentes} pontos quentes, {prioridade} sem EDL"
         st.caption("Cada célula tem 500 m de lado e pelo menos 3 armadilhas; a cor é o quartil do IDO "
                    "entre as células. Célula com uma armadilha só não aparece: não descreve uma área.")
     else:
         p["cor"] = [CORES_CLASSE[int(c)] + [230] for c in p.classe_ordem]
         p["raio"] = [55 if t == "EDL" else 40 for t in p.tipo]
-        p["contorno"] = [[0, 0, 0, 255] if pr == "sim" else [255, 255, 255, 160] for pr in p.prioridade]
+        p["contorno"] = [[0, 0, 0, 255] if pr == "sim" else [71, 82, 76, 220] for pr in p.prioridade]
         p["ido_txt"] = [f"IDO {v:.0f}" if pd.notna(v) else "" for v in p.ido]
         camadas.append(pdk.Layer("ScatterplotLayer", p, get_position=["lon", "lat"], get_fill_color="cor",
                                  get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color="contorno",
@@ -373,7 +373,7 @@ def pagina_contexto() -> None:
         tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO")])
     graficos = [g_ido.properties(height=180)]
     if "casos_dengue" in s:
-        graficos.append(base.mark_bar(color="#C0392B").encode(
+        graficos.append(base.mark_bar(color="#C04C1B").encode(
             y=alt.Y("casos_dengue:Q", title="casos de dengue (Recife)"),
             tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), "casos_dengue:Q"]).properties(height=150))
     if "chuva_mm" in s:
