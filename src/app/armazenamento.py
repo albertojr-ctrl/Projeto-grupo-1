@@ -61,6 +61,8 @@ def ler_env_local() -> None:
         "DATABASE_URL",
         "DATABASE_URL_UNPOOLED",
         "NEON",
+        "DEEPSEEK_API_KEY",
+        "DEEPSEEK",
         "GPT",
         "OPENAI_API_KEY",
         "MODELO",

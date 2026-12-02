@@ -466,14 +466,20 @@ def pagina_assistente() -> None:
             except Exception as e:
                 st.error(f"Bloqueado ou inválido: {e}")
 
-    chave_gpt = os.environ.get("GPT") or os.environ.get("OPENAI_API_KEY")
+    chave_api = (
+        os.environ.get("DEEPSEEK_API_KEY")
+        or os.environ.get("DEEPSEEK")
+        or os.environ.get("GPT")
+        or os.environ.get("OPENAI_API_KEY")
+    )
     modelo = os.environ.get("MODELO") or MODELO_PADRAO
-    if not chave_gpt:
+    if not chave_api:
         st.info(
-            "Para conversar com o Assistente IA em português, adicione sua chave da OpenAI no `.env.local` "
+            "Para conversar com o Assistente IA em português, adicione sua chave do DeepSeek no `.env.local` "
             "(nunca no GitHub):\n\n"
             "```env\n"
-            "GPT=sk-...\n"
+            "DEEPSEEK_API_KEY=sk-...\n"
+            "LLM_BASE_URL=https://api.deepseek.com\n"
             f"MODELO={MODELO_PADRAO}\n"
             "```"
         )
@@ -529,7 +535,7 @@ def pagina_assistente() -> None:
                 or os.environ.get("OPENAI_API_BASE")
                 or os.environ.get("OPENAI_BASE_URL")
             )
-            gpt = AssistenteGPT(chave_gpt, modelo=modelo, base_url=base_url)
+            gpt = AssistenteGPT(chave_api, modelo=modelo, base_url=base_url)
             with st.spinner("Gerando SQL e consultando o banco..."):
                 sql = gpt.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)
                 linhas = db.consultar(sql)

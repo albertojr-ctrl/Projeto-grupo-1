@@ -1,17 +1,11 @@
-"""Servidor MCP do MIRAVEC com FastMCP (Aula 11).
+"""Servidor MCP do MIRAVEC com FastMCP (Aula 11: Neon/SQLite + DeepSeek).
 
-Execução via stdio (Claude Desktop, VS Code, cliente_teste.py):
-    python -m mcp_server.servidor
-
-Interface visual de testes (MCP Inspector):
-    fastmcp dev inspector mcp_server/servidor.py
+    python src/mcp_server/servidor.py
+    fastmcp dev inspector src/mcp_server/servidor.py
 """
-
-from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
@@ -19,18 +13,20 @@ from fastmcp import FastMCP
 try:
     from .assistente import MODELO_PADRAO, AssistenteGPT
     from .banco import BancoComLimite, BancoSQLiteComLimite
-except ImportError:  # permite executar `python mcp_server/servidor.py` diretamente
+except ImportError:
     from assistente import MODELO_PADRAO, AssistenteGPT
     from banco import BancoComLimite, BancoSQLiteComLimite
 
 RAIZ = Path(__file__).resolve().parents[2]
 BANCO_SQLITE_PADRAO = RAIZ / "data" / "processed" / "miravec.sqlite"
 
+# 1) Lê as variáveis do .env.local / .env (NEON ou DATABASE_URL, DEEPSEEK_API_KEY, MODELO)
 for _arq in (RAIZ / ".env.local", RAIZ / ".env"):
     if _arq.exists():
         load_dotenv(_arq, override=False)
 
-mcp = FastMCP("MIRAVEC - Servidor Neon/SQLite + GPT (GEVACZ)")
+# 2) Cria o servidor MCP
+mcp = FastMCP("MIRAVEC - Servidor Neon + DeepSeek")
 
 
 def _obter_banco():
@@ -42,17 +38,23 @@ def _obter_banco():
     return BancoSQLiteComLimite(BANCO_SQLITE_PADRAO, limite=limite)
 
 
-def _obter_assistente() -> AssistenteGPT:
-    chave = os.getenv("GPT") or os.getenv("OPENAI_API_KEY")
+def _obter_assistente():
+    chave = (
+        os.getenv("DEEPSEEK_API_KEY")
+        or os.getenv("DEEPSEEK")
+        or os.getenv("GPT")
+        or os.getenv("OPENAI_API_KEY")
+    )
     if not chave:
         raise RuntimeError(
-            "Chave de API não encontrada (defina GPT ou OPENAI_API_KEY no .env.local ou .env)."
+            "Chave de API não encontrada. Defina DEEPSEEK_API_KEY (ou GPT) no .env.local."
         )
-    modelo = os.getenv("MODELO", MODELO_PADRAO)
+    modelo = os.getenv("MODELO") or MODELO_PADRAO
     base_url = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL")
     return AssistenteGPT(chave, modelo=modelo, base_url=base_url)
 
 
+# 3) Cada função com @mcp.tool vira uma ferramenta disponível para a IA
 @mcp.tool
 def listar_tabelas() -> list[str]:
     """Lista as tabelas existentes no banco de dados (somente leitura)."""
@@ -60,36 +62,36 @@ def listar_tabelas() -> list[str]:
 
 
 @mcp.tool
-def descrever_tabela(tabela: str) -> list[dict[str, str]]:
+def descrever_tabela(tabela: str) -> list[dict]:
     """Mostra as colunas e os tipos de uma tabela do banco de dados."""
     return _obter_banco().descrever_tabela(tabela)
 
 
 @mcp.tool
 def contar_linhas(tabela: str) -> int:
-    """Conta quantas linhas uma tabela possui (valida o nome antes para evitar SQL Injection)."""
+    """Conta quantas linhas uma tabela possui."""
     banco = _obter_banco()
-    if tabela not in banco.listar_tabelas():
+    if tabela not in banco.listar_tabelas():  # nome de tabela não vai no %s: valida contra a lista real
         raise ValueError(f"Tabela '{tabela}' não existe.")
     return int(banco.consultar(f'SELECT COUNT(*) AS total FROM "{tabela}"')[0]["total"])
 
 
 @mcp.tool
-def executar_select(sql: str) -> list[dict[str, Any]]:
-    """Executa um comando SELECT somente leitura no banco e devolve as linhas."""
+def executar_select(sql: str) -> list[dict]:
+    """Executa um comando SELECT no banco e devolve as linhas."""
     return _obter_banco().consultar(sql)
 
 
 @mcp.tool
-def perguntar_ao_banco(pergunta: str) -> dict[str, Any]:
-    """Responde uma pergunta em português: o GPT gera o SELECT, o banco executa e o GPT explica."""
+def perguntar_ao_banco(pergunta: str) -> dict:
+    """Responde uma pergunta em português: o assistente gera o SQL, o banco executa e ele explica."""
     banco = _obter_banco()
-    gpt = _obter_assistente()
-    sql = gpt.gerar_sql(pergunta, banco.esquema_completo(), dialeto=banco.dialeto)
+    assistente = _obter_assistente()
+    sql = assistente.gerar_sql(pergunta, banco.esquema_completo(), dialeto=banco.dialeto)
     dados = banco.consultar(sql)
-    resposta = gpt.explicar_resultado(pergunta, dados)
+    resposta = assistente.explicar_resultado(pergunta, dados)
     return {"sql": sql, "dados": dados, "resposta": resposta}
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run()  # padrão: transporte stdio

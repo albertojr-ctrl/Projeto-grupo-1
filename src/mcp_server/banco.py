@@ -1,66 +1,35 @@
-"""Acesso somente leitura aos bancos do MIRAVEC (Neon PostgreSQL e SQLite local).
-
-Implementa as classes da Aula 11 (BancoNeon e herança BancoComLimite) e as extensões
-polimórficas para o SQLite analítico do pipeline (BancoSQLite, BancoSQLiteComLimite e
-BancoRecortadoSQLite com isolamento por perfil no servidor).
-"""
-
-from __future__ import annotations
+"""Acesso somente leitura aos bancos do MIRAVEC (Aula 11: BancoNeon e BancoComLimite)."""
 
 import re
 import sqlite3
-import threading
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 
+# Tabelas de autenticação nunca ficam visíveis para a IA
 TABELAS_RESTRITAS = {"miravec_usuarios", "miravec_acessos"}
 
 TABELAS_RECORTE = (
-    "leituras",
-    "cobertura",
-    "pontos_edl",
-    "indices_ciclo_ds",
-    "indices_bairro",
-    "prioridade_bairros",
-    "pontos_mapa",
-    "grade_calor",
-    "pendencias_leituras",
-    "contexto_bairro",
+    "leituras", "cobertura", "pontos_edl", "indices_ciclo_ds", "indices_bairro",
+    "prioridade_bairros", "pontos_mapa", "grade_calor", "pendencias_leituras", "contexto_bairro",
 )
 
 
-class _BaseBanco:
-    """Comportamento compartilhado para montagem de esquema e formatação."""
-
-    dialeto: str = "SQL"
-
-    def listar_tabelas(self) -> list[str]:
-        raise NotImplementedError
-
-    def descrever_tabela(self, tabela: str) -> list[dict[str, str]]:
-        raise NotImplementedError
-
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
-        raise NotImplementedError
-
-    def esquema_completo(self) -> str:
-        """Monta um texto com todas as tabelas e colunas (enviado ao GPT)."""
-        linhas = []
-        for tabela in self.listar_tabelas():
-            colunas = self.descrever_tabela(tabela)
-            lista = ", ".join(f"{c['coluna']} ({c['tipo']})" for c in colunas)
-            linhas.append(f"- {tabela}: {lista}")
-        return "\n".join(linhas) + ("\n" if linhas else "")
+def _montar_esquema(banco):
+    texto = ""
+    for tabela in banco.listar_tabelas():
+        colunas = banco.descrever_tabela(tabela)
+        lista = ", ".join(f"{c['coluna']} ({c['tipo']})" for c in colunas)
+        texto += f"- {tabela}: {lista}\n"
+    return texto
 
 
-class BancoNeon(_BaseBanco):
+class BancoNeon:
     """Conexão somente leitura ao PostgreSQL na nuvem (Neon)."""
 
     dialeto = "PostgreSQL"
 
-    def __init__(self, url_conexao: str):
+    def __init__(self, url_conexao):
         # psycopg espera postgresql:// (sem +psycopg do SQLAlchemy)
         self.url_conexao = re.sub(r"^postgres(ql)?(\+[a-z0-9]+)?://", "postgresql://", url_conexao.strip())
 
@@ -68,36 +37,34 @@ class BancoNeon(_BaseBanco):
         import psycopg
 
         conexao = psycopg.connect(self.url_conexao, connect_timeout=15)
-        # Modo somente leitura: o banco recusa INSERT, UPDATE, DELETE, DROP...
+        # Modo somente leitura: o banco recusa INSERT, UPDATE, DELETE e DROP
         conexao.read_only = True
         return conexao
 
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
+    def consultar(self, sql):
         """Executa um SELECT e devolve uma lista de dicionários."""
         with self._conectar() as conexao:
             with conexao.cursor() as cursor:
                 cursor.execute(sql)
                 if cursor.description is None:
                     return []
-                colunas = [col[0] for col in cursor.description]
-                return [dict(zip(colunas, linha)) for linha in cursor.fetchall()]
+                colunas = [coluna[0] for coluna in cursor.description]
+                linhas = cursor.fetchall()
+        return [dict(zip(colunas, linha)) for linha in linhas]
 
-    def listar_tabelas(self) -> list[str]:
-        """Retorna o nome das tabelas do schema public (excluindo tabelas sensíveis de auth)."""
+    def listar_tabelas(self):
+        """Retorna o nome das tabelas do schema public (sem tabelas de senha/acesso)."""
         sql = """
             SELECT table_name
             FROM information_schema.tables
             WHERE table_schema = 'public'
             ORDER BY table_name
         """
-        return [
-            linha["table_name"]
-            for linha in BancoNeon.consultar(self, sql)
-            if linha["table_name"] not in TABELAS_RESTRITAS
-        ]
+        return [linha["table_name"] for linha in BancoNeon.consultar(self, sql)
+                if linha["table_name"] not in TABELAS_RESTRITAS]
 
-    def descrever_tabela(self, tabela: str) -> list[dict[str, str]]:
-        """Retorna as colunas e os tipos de uma tabela (com %s contra SQL Injection)."""
+    def descrever_tabela(self, tabela):
+        """Retorna as colunas e os tipos de uma tabela usando %s contra SQL Injection."""
         if tabela in TABELAS_RESTRITAS:
             raise ValueError(f"Tabela '{tabela}' não está disponível.")
         with self._conectar() as conexao:
@@ -113,28 +80,33 @@ class BancoNeon(_BaseBanco):
                 )
                 return [{"coluna": c, "tipo": t} for c, t in cursor.fetchall()]
 
+    def esquema_completo(self):
+        """Monta o texto com todas as tabelas e colunas enviado ao assistente."""
+        return _montar_esquema(self)
+
 
 class BancoComLimite(BancoNeon):
-    """Herda de BancoNeon e limita o número de linhas devolvidas em consultar()."""
+    """Herda de BancoNeon e limita o máximo de linhas devolvidas em consultar()."""
 
-    def __init__(self, url_conexao: str, limite: int = 50):
+    def __init__(self, url_conexao, limite=50):
         super().__init__(url_conexao)
         self.limite = limite
 
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
-        return super().consultar(sql)[: self.limite]
+    def consultar(self, sql):
+        linhas = super().consultar(sql)
+        return linhas[: self.limite]
 
 
-class BancoSQLite(_BaseBanco):
-    """Conexão somente leitura ao SQLite analítico gerado pelo pipeline MIRAVEC."""
+class BancoSQLite:
+    """Mesma interface do BancoNeon, lendo o miravec.sqlite local em modo somente leitura."""
 
     dialeto = "SQLite"
 
-    def __init__(self, caminho: str | Path):
+    def __init__(self, caminho):
         self.caminho = Path(caminho)
         if not self.caminho.exists():
             raise FileNotFoundError(
-                f"Banco SQLite não encontrado em {self.caminho}. Rode `python -m pipeline` antes."
+                f"Banco SQLite não encontrado em {self.caminho}. Rode `python main.py` antes."
             )
 
     def _conectar(self):
@@ -143,104 +115,82 @@ class BancoSQLite(_BaseBanco):
         conexao.execute("PRAGMA query_only = ON")
         return conexao
 
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
-        """Executa um SELECT e devolve uma lista de dicionários."""
+    def consultar(self, sql):
         with self._conectar() as conexao:
             cursor = conexao.execute(sql)
             if cursor.description is None:
                 return []
-            colunas = [col[0] for col in cursor.description]
-            return [dict(zip(colunas, linha)) for linha in cursor.fetchall()]
+            colunas = [coluna[0] for coluna in cursor.description]
+            linhas = cursor.fetchall()
+        return [dict(zip(colunas, linha)) for linha in linhas]
 
-    def listar_tabelas(self) -> list[str]:
-        """Retorna as tabelas analíticas/tratadas disponíveis no SQLite."""
-        sql = """
-            SELECT name
-            FROM sqlite_master
-            WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-            ORDER BY name
-        """
-        return [
-            linha["name"]
-            for linha in BancoSQLite.consultar(self, sql)
-            if linha["name"] not in TABELAS_RESTRITAS
-        ]
+    def listar_tabelas(self):
+        sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        return [linha["name"] for linha in BancoSQLite.consultar(self, sql)
+                if linha["name"] not in TABELAS_RESTRITAS]
 
-    def descrever_tabela(self, tabela: str) -> list[dict[str, str]]:
-        """Retorna as colunas e os tipos de uma tabela validando o nome antes."""
+    def descrever_tabela(self, tabela):
         if tabela not in self.listar_tabelas():
             raise ValueError(f"Tabela '{tabela}' não existe.")
         with self._conectar() as conexao:
             cursor = conexao.execute(f'PRAGMA table_info("{tabela}")')
             return [{"coluna": r[1], "tipo": r[2] or "TEXT"} for r in cursor.fetchall()]
 
+    def esquema_completo(self):
+        return _montar_esquema(self)
+
 
 class BancoSQLiteComLimite(BancoSQLite):
-    """Herda de BancoSQLite e limita o número de linhas devolvidas em consultar()."""
+    """Herda de BancoSQLite e limita o máximo de linhas devolvidas em consultar()."""
 
-    def __init__(self, caminho: str | Path, limite: int = 50):
+    def __init__(self, caminho, limite=50):
         super().__init__(caminho)
         self.limite = limite
 
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
-        return super().consultar(sql)[: self.limite]
+    def consultar(self, sql):
+        linhas = super().consultar(sql)
+        return linhas[: self.limite]
 
 
-class BancoRecortadoSQLite(_BaseBanco):
-    """Banco SQLite em memória já recortado pelo perfil do usuário (gestor, gerente_ds, agente).
-
-    Garante que mesmo que um prompt peça dados de outro distrito ou bairro, o SQL só
-    enxergue o recorte autorizado para o usuário autenticado.
-    """
+class BancoRecortadoSQLite:
+    """SQLite em memória já filtrado pelo perfil do usuário (gestor, gerente_ds, agente)."""
 
     dialeto = "SQLite"
 
-    def __init__(self, caminho: str | Path, usuario, limite: int = 50):
+    def __init__(self, caminho, usuario, limite=50):
         self.caminho = Path(caminho)
         self.usuario = usuario
         self.limite = limite
-        self._lock = threading.Lock()
-        self._gestor_db: BancoSQLiteComLimite | None = None
-        self._con: sqlite3.Connection | None = None
+        self._gestor = BancoSQLiteComLimite(self.caminho, limite=limite) if usuario.perfil == "gestor" else None
+        self._con = None
+        if self._gestor is None:
+            if not self.caminho.exists():
+                raise FileNotFoundError(
+                    f"Banco SQLite não encontrado em {self.caminho}. Rode `python main.py` antes."
+                )
+            self._con = sqlite3.connect(":memory:", check_same_thread=False)
+            self._carregar_recorte()
+            self._con.execute("PRAGMA query_only = ON")
 
-        if not self.caminho.exists():
-            raise FileNotFoundError(
-                f"Banco SQLite não encontrado em {self.caminho}. Rode `python -m pipeline` antes."
-            )
-
-        if usuario.perfil == "gestor":
-            self._gestor_db = BancoSQLiteComLimite(self.caminho, limite=limite)
-            return
-
-        self._con = sqlite3.connect(":memory:", check_same_thread=False)
-        self._carregar_recorte()
-        # Ativa modo somente leitura depois de popular o recorte em memória
-        self._con.execute("PRAGMA query_only = ON")
-
-    def _carregar_recorte(self) -> None:
+    def _carregar_recorte(self):
         uri = f"file:{self.caminho.resolve().as_posix()}?mode=ro"
         with sqlite3.connect(uri, uri=True) as origem:
-            existentes = {
-                r[0]
-                for r in origem.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-                )
-            }
-            bairros_ds: set[str] = set()
+            existentes = {r[0] for r in origem.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )}
+            bairros_ds = set()
             if self.usuario.perfil == "gerente_ds" and "cobertura" in existentes:
-                cob_ds = pd.read_sql_query(
+                cob = pd.read_sql_query(
                     "SELECT DISTINCT bairro FROM cobertura WHERE ds = ? AND bairro IS NOT NULL",
-                    origem,
-                    params=(self.usuario.ds,),
+                    origem, params=(self.usuario.ds,),
                 )
-                bairros_ds = {str(b).upper() for b in cob_ds["bairro"]}
+                bairros_ds = {str(b).upper() for b in cob["bairro"]}
 
             bairros_agente = {b.upper() for b in getattr(self.usuario, "bairros", ())}
             leituras_bairro = None
             if self.usuario.perfil == "agente" and "leituras" in existentes:
                 leituras_bairro = pd.read_sql_query(
-                    "SELECT DISTINCT ano, ciclo, id_ovt, bairro FROM leituras WHERE bairro IS NOT NULL",
-                    origem,
+                    "SELECT DISTINCT ano, ciclo, id_ovt, bairro FROM leituras WHERE bairro IS NOT NULL", origem
                 )
 
             for tabela in TABELAS_RECORTE:
@@ -249,16 +199,12 @@ class BancoRecortadoSQLite(_BaseBanco):
                 df = pd.read_sql_query(f'SELECT * FROM "{tabela}"', origem)
                 if tabela == "pendencias_leituras" and "bairro" not in df.columns and leituras_bairro is not None:
                     df = df.merge(leituras_bairro, on=["ano", "ciclo", "id_ovt"], how="left")
-
-                filtrado = self._filtrar_df(df, bairros_ds, bairros_agente)
-                if filtrado is None:
-                    continue
-                filtrado.to_sql(tabela, self._con, if_exists="replace", index=False)
+                filtrado = self._filtrar(df, bairros_ds, bairros_agente)
+                if filtrado is not None:
+                    filtrado.to_sql(tabela, self._con, if_exists="replace", index=False)
         self._con.commit()
 
-    def _filtrar_df(
-        self, df: pd.DataFrame, bairros_ds: set[str], bairros_agente: set[str]
-    ) -> pd.DataFrame | None:
+    def _filtrar(self, df, bairros_ds, bairros_agente):
         if self.usuario.perfil == "gerente_ds":
             if "ds" in df.columns:
                 return df[df["ds"] == self.usuario.ds]
@@ -271,35 +217,35 @@ class BancoRecortadoSQLite(_BaseBanco):
             return None
         return df.iloc[0:0]
 
-    def consultar(self, sql: str) -> list[dict[str, Any]]:
-        if self._gestor_db is not None:
-            return self._gestor_db.consultar(sql)
-        with self._lock:
-            cursor = self._con.execute(sql)
-            if cursor.description is None:
-                return []
-            colunas = [col[0] for col in cursor.description]
-            return [dict(zip(colunas, linha)) for linha in cursor.fetchall()[: self.limite]]
+    def consultar(self, sql):
+        if self._gestor is not None:
+            return self._gestor.consultar(sql)
+        cursor = self._con.execute(sql)
+        if cursor.description is None:
+            return []
+        colunas = [coluna[0] for coluna in cursor.description]
+        return [dict(zip(colunas, linha)) for linha in cursor.fetchall()[: self.limite]]
 
-    def listar_tabelas(self) -> list[str]:
-        if self._gestor_db is not None:
-            return self._gestor_db.listar_tabelas()
-        with self._lock:
-            cursor = self._con.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-            )
-            return [r[0] for r in cursor.fetchall() if r[0] not in TABELAS_RESTRITAS]
+    def listar_tabelas(self):
+        if self._gestor is not None:
+            return self._gestor.listar_tabelas()
+        cursor = self._con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
+        return [r[0] for r in cursor.fetchall() if r[0] not in TABELAS_RESTRITAS]
 
-    def descrever_tabela(self, tabela: str) -> list[dict[str, str]]:
-        if self._gestor_db is not None:
-            return self._gestor_db.descrever_tabela(tabela)
+    def descrever_tabela(self, tabela):
+        if self._gestor is not None:
+            return self._gestor.descrever_tabela(tabela)
         if tabela not in self.listar_tabelas():
             raise ValueError(f"Tabela '{tabela}' não existe.")
-        with self._lock:
-            cursor = self._con.execute(f'PRAGMA table_info("{tabela}")')
-            return [{"coluna": r[1], "tipo": r[2] or "TEXT"} for r in cursor.fetchall()]
+        cursor = self._con.execute(f'PRAGMA table_info("{tabela}")')
+        return [{"coluna": r[1], "tipo": r[2] or "TEXT"} for r in cursor.fetchall()]
 
-    def fechar(self) -> None:
+    def esquema_completo(self):
+        return _montar_esquema(self)
+
+    def fechar(self):
         if self._con is not None:
             self._con.close()
             self._con = None
