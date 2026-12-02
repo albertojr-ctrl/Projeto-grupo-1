@@ -500,12 +500,7 @@ def pagina_assistente() -> None:
             except Exception as e:
                 st.error(f"Bloqueado ou inválido: {e}")
 
-    chave_api = (
-        os.environ.get("DEEPSEEK_API_KEY")
-        or os.environ.get("DEEPSEEK")
-        or os.environ.get("GPT")
-        or os.environ.get("OPENAI_API_KEY")
-    )
+    chave_api = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DEEPSEEK")
     modelo = os.environ.get("MODELO") or MODELO_PADRAO
     if not chave_api:
         st.info(
@@ -564,11 +559,7 @@ def pagina_assistente() -> None:
     with st.chat_message("assistant"):
         sql = ""
         try:
-            base_url = (
-                os.environ.get("LLM_BASE_URL")
-                or os.environ.get("OPENAI_API_BASE")
-                or os.environ.get("OPENAI_BASE_URL")
-            )
+            base_url = os.environ.get("DEEPSEEK_BASE_URL") or os.environ.get("LLM_BASE_URL")
             assistente = AssistenteDeepSeek(chave_api, modelo=modelo, base_url=base_url)
             with st.spinner("Gerando SQL e consultando o banco..."):
                 sql = assistente.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)

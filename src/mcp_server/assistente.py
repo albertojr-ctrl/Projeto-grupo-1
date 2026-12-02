@@ -1,35 +1,55 @@
 """Assistente DeepSeek para geração de SQL e interpretação de dados do MIRAVEC."""
 
+import json
 import os
-# A API oficial da DeepSeek segue o protocolo OpenAI; usa-se o SDK openai com base_url=URL_DEEPSEEK
-from openai import OpenAI
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 MODELO_PADRAO = "deepseek-v4.1-flash-1017"
 URL_DEEPSEEK = "https://api.deepseek.com"
 
 
 class AssistenteDeepSeek:
-    """Usa a API da DeepSeek (protocolo compatível OpenAI) para gerar SQL e explicar resultados."""
+    """Chama diretamente a API REST da DeepSeek para gerar SQL e explicar resultados."""
 
-    def __init__(self, chave_api, modelo=None, base_url=None, cliente=None):
+    def __init__(self, chave_api, modelo=None, base_url=None, enviar=None):
+        self.chave_api = chave_api
         self.modelo = modelo or os.getenv("MODELO") or MODELO_PADRAO
-        if cliente is not None:
-            self.cliente = cliente
-            return
-        if base_url is None:
-            base_url = os.getenv("LLM_BASE_URL") or (URL_DEEPSEEK if "deepseek" in self.modelo.lower() else None)
-        self.cliente = OpenAI(api_key=chave_api, base_url=base_url) if base_url else OpenAI(api_key=chave_api)
+        origem = (base_url or os.getenv("DEEPSEEK_BASE_URL") or os.getenv("LLM_BASE_URL") or URL_DEEPSEEK).rstrip("/")
+        self.url_chat = origem if origem.endswith("/chat/completions") else f"{origem}/chat/completions"
+        self._enviar = enviar or self._requisitar_deepseek
+
+    def _requisitar_deepseek(self, corpo: dict) -> dict:
+        dados = json.dumps(corpo).encode("utf-8")
+        req = Request(
+            self.url_chat,
+            data=dados,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.chave_api}",
+            },
+        )
+        try:
+            with urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as e:
+            detalhe = e.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Erro HTTP {e.code} na API DeepSeek: {detalhe}") from e
+        except URLError as e:
+            raise RuntimeError(f"Falha ao conectar à API DeepSeek: {e.reason}") from e
 
     def perguntar(self, instrucao, pergunta):
-        """Envia uma pergunta ao modelo e devolve o texto da resposta."""
-        resposta = self.cliente.chat.completions.create(
-            model=self.modelo,
-            messages=[
+        """Envia uma pergunta à API DeepSeek e devolve o texto da resposta."""
+        corpo = {
+            "model": self.modelo,
+            "messages": [
                 {"role": "system", "content": instrucao},
                 {"role": "user", "content": pergunta},
             ],
-        )
-        return (resposta.choices[0].message.content or "").strip()
+        }
+        resposta = self._enviar(corpo)
+        return (resposta["choices"][0]["message"]["content"] or "").strip()
 
     def gerar_sql(self, pergunta, esquema, dialeto="PostgreSQL", recorte="Recife inteiro"):
         """Transforma uma pergunta em português em um único comando SELECT."""

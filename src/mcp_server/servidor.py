@@ -39,18 +39,11 @@ def _obter_banco():
 
 
 def _obter_assistente():
-    chave = (
-        os.getenv("DEEPSEEK_API_KEY")
-        or os.getenv("DEEPSEEK")
-        or os.getenv("GPT")
-        or os.getenv("OPENAI_API_KEY")
-    )
+    chave = os.getenv("DEEPSEEK_API_KEY") or os.getenv("DEEPSEEK")
     if not chave:
-        raise RuntimeError(
-            "Chave de API não encontrada. Defina DEEPSEEK_API_KEY no .env.local."
-        )
+        raise RuntimeError("Chave de API não encontrada. Defina DEEPSEEK_API_KEY no .env.local.")
     modelo = os.getenv("MODELO") or MODELO_PADRAO
-    base_url = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL")
+    base_url = os.getenv("DEEPSEEK_BASE_URL") or os.getenv("LLM_BASE_URL")
     return AssistenteDeepSeek(chave, modelo=modelo, base_url=base_url)
 
 
