@@ -345,10 +345,22 @@ def pagina_contexto() -> None:
     import altair as alt
     u = st.session_state.usuario
     st.header("Contexto: casos, chuva e população")
+    st.info(
+        "**Problema que esta tela responde:** acompanhar a contagem de ovos isoladamente não mostra se a "
+        "infestação já está virando casos de dengue, se o volume de chuva recente tende a acelerar novos "
+        "criadouros nem quantos moradores vivem nas áreas críticas. Aqui cruzamos as **ovitrampas da GEVACZ** "
+        "com **casos semanais (InfoDengue)**, **chuva (Open-Meteo)** e **população (Censo IBGE 2022)**."
+    )
     s = dados.contexto_semanal(u)
     if s.empty:
-        st.info("Ainda não há dados externos. No computador que roda o pipeline: "
-                "`python -m pipeline.extracao.externas` e depois `python -m pipeline --forcar`.")
+        st.warning(
+            "Ainda não há dados externos carregados no banco analítico. No terminal (com o `.venv` ativo), rode:\n\n"
+            "```powershell\n"
+            '$env:PYTHONPATH = "src"\n'
+            "python -m pipeline.extracao.externas\n"
+            "python main.py --fonte planilhas --forcar\n"
+            "```"
+        )
         return
     s = s.assign(semana=pd.to_datetime(s.semana)).sort_values("semana")
     s = s[s.semana >= s.semana[s.ido_recorte.notna()].min()]
@@ -363,7 +375,18 @@ def pagina_contexto() -> None:
                     help="Previsão do Open-Meteo para o centro do Recife.")
     if s.ido_recorte.notna().any():
         ult = s[s.ido_recorte.notna()].iloc[-1]
-        c[2].metric(f"IDO no recorte, semana de {ult.semana:%d/%m}", num(ult.ido_recorte))
+        c[2].metric(f"IDO no recorte, semana de {ult.semana:%d/%m}", num(ult.ido_recorte),
+                    help="Índice de Densidade de Ovos: média de ovos por armadilha positiva no recorte.")
+
+    st.subheader("1. Evolução semanal: ovos (IDO), casos de dengue e chuva")
+    st.markdown(
+        "Os três gráficos abaixo compartilham a **mesma linha do tempo** para comparar o comportamento do vetor, "
+        "da doença e do clima em conjunto:\n"
+        "- **IDO (linha azul):** média de ovos por armadilha positiva no recorte — indica a pressão do *Aedes aegypti* em campo "
+        "(semanas com menos de 30 armadilhas examinadas ficam ocultas para evitar ruído).\n"
+        "- **Casos de dengue (barras laranja):** notificações semanais no Recife (InfoDengue) — mostra quando a transmissão clínica sobe.\n"
+        "- **Chuva semanal em mm (barras azul-claro):** acumulado semanal (Open-Meteo) — chuvas reativam criadouros e tendem a elevar o IDO nas semanas seguintes."
+    )
 
     # semana com poucas armadilhas examinadas no recorte dá um IDO que salta à toa
     s.loc[s.examinadas_recorte < 30, "ido_recorte"] = None
@@ -371,21 +394,28 @@ def pagina_contexto() -> None:
     g_ido = base.mark_line(color="#2A78D6", point=True).encode(
         y=alt.Y("ido_recorte:Q", title=f"IDO ({u.area})"),
         tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO")])
-    graficos = [g_ido.properties(height=180)]
+    graficos = [g_ido.properties(height=180, title=f"Índice de Densidade de Ovos — IDO ({u.area})")]
     if "casos_dengue" in s:
         graficos.append(base.mark_bar(color="#C04C1B").encode(
             y=alt.Y("casos_dengue:Q", title="casos de dengue (Recife)"),
-            tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), "casos_dengue:Q"]).properties(height=150))
+            tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), "casos_dengue:Q"]).properties(
+                height=150, title="Casos semanais de dengue notificados no Recife (InfoDengue)"))
     if "chuva_mm" in s:
         graficos.append(base.mark_bar(color="#7FA7C9").encode(
             y=alt.Y("chuva_mm:Q", title="chuva na semana (mm)"),
             tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("chuva_mm:Q", format=".0f")]
-        ).properties(height=120))
+        ).properties(height=120, title="Chuva semanal acumulada no Recife em mm (Open-Meteo)"))
     st.altair_chart(alt.vconcat(*graficos).resolve_scale(x="shared"), use_container_width=True)
 
     d = dados.contexto_defasagem()
     if len(d):
-        st.subheader("O IDO antecipa os casos?")
+        st.subheader("2. O IDO e a chuva antecipam os casos de dengue?")
+        st.markdown(
+            "**O que esta tabela testa:** se um aumento de chuva ou de ovos nas ovitrampas serve como sinal "
+            "antecipado de alta nos casos de dengue `k` semanas depois (`k = 0` compara a mesma semana; "
+            "`k = 2` cruza o indicador de hoje com os casos de 2 semanas à frente). "
+            "Valores mais próximos de **+1** indicam associação mais forte na mesma direção."
+        )
         t = d.pivot(index="defasagem_semanas", columns="relacao", values="spearman").reset_index()
         st.dataframe(t.rename(columns={"defasagem_semanas": "k (semanas)"}), hide_index=True,
                      use_container_width=True)
@@ -394,7 +424,13 @@ def pagina_contexto() -> None:
                    "associação, não prova de causa.")
     b = dados.contexto_bairro(u)
     if len(b):
-        st.subheader("Bairros com população (Censo 2022)")
+        st.subheader("3. Vulnerabilidade por bairro (Censo IBGE 2022)")
+        st.markdown(
+            "**Por que cruzar com o Censo:** dois bairros com o mesmo nível de infestação não expõem o mesmo "
+            "número de pessoas. Esta tabela combina **densidade populacional (hab/km²)**, cobertura de "
+            "**armadilhas e EDLs por 10 mil habitantes** e **pontos quentes sem EDL**, ajudando a priorizar "
+            "onde novas instalações protegem mais moradores."
+        )
         st.dataframe(b.rename(columns={
             "posicao": "posição", "populacao": "população", "densidade_hab_km2": "hab/km²",
             "armadilhas_por_10mil_hab": "armadilhas por 10 mil hab", "edls_ativas": "EDLs ativas",
