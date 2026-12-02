@@ -137,3 +137,25 @@ def test_bloqueio_no_postgres():
             auth.entrar(b, "pg@x.org", "errada123")
     with pytest.raises(auth.ErroLogin, match="Muitas tentativas"):
         auth.entrar(b, "pg@x.org", "segredo123")
+
+
+def test_armazenamento_normaliza_url_sqlalchemy(monkeypatch):
+    import psycopg
+
+    urls = []
+
+    class _ConFake:
+        def execute(self, sql, params=()): pass
+        def commit(self): pass
+        def rollback(self): pass
+        def close(self): pass
+
+    def _conectar_fake(url, **kwargs):
+        urls.append(url)
+        return _ConFake()
+
+    monkeypatch.setattr(psycopg, "connect", _conectar_fake)
+    b = Armazenamento(url="postgresql+psycopg://u:s@host/neondb")
+    assert b.url == "postgresql://u:s@host/neondb"
+    assert urls == ["postgresql://u:s@host/neondb"]
+

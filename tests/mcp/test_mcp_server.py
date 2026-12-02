@@ -159,3 +159,10 @@ def test_servidor_mcp_ferramentas_via_fastmcp_client(sqlite_teste, monkeypatch):
             assert "4 leituras" in resp.data["resposta"]
 
     asyncio.run(rodar())
+
+
+def test_listar_tabelas_nao_e_truncado_pelo_limite(sqlite_teste):
+    db = BancoSQLiteComLimite(sqlite_teste, limite=1)
+    assert db.listar_tabelas() == ["cobertura", "indices_bairro", "leituras"]
+    assert len(db.consultar("SELECT * FROM leituras")) == 1
+

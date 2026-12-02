@@ -1,0 +1,19 @@
+# Dados privados (LGPD), saídas e credenciais nunca entram na imagem; monte via volume ou --env-file.
+# web/ e .streamlit/ permanecem fora desta lista porque são lidos em tempo de execução.
+data/
+logs/
+docs/
+notebooks/
+reports/
+scripts/
+.git/
+.github/
+.venv/
+.pytest_cache/
+node_modules/
+tests/web/node_modules/
+__pycache__/
+*.pyc
+.env
+.env.local
+.DS_Store

@@ -71,9 +71,10 @@ def urls(inicio, fim):
               f"&ew_start=1&ew_end=53&ey_start={a0}&ey_end={a1}") for d in DOENCAS]
     lat, lon = CENTRO_RECIFE
     fim_arquivo = min(fim, dt.date.today() - dt.timedelta(days=6))   # o histórico tem ~5 dias de atraso
-    lista.append(("openmeteo", "openmeteo_historico.json",
-                  f"{URL_OPENMETEO_HIST}?latitude={lat}&longitude={lon}&start_date={inicio}&end_date={fim_arquivo}"
-                  f"&daily={VARIAVEIS_DIA}&timezone=America%2FRecife"))
+    if inicio <= fim_arquivo:
+        lista.append(("openmeteo", "openmeteo_historico.json",
+                      f"{URL_OPENMETEO_HIST}?latitude={lat}&longitude={lon}&start_date={inicio}&end_date={fim_arquivo}"
+                      f"&daily={VARIAVEIS_DIA}&timezone=America%2FRecife"))
     lista.append(("openmeteo", "openmeteo_previsao.json",
                   f"{URL_OPENMETEO_PREV}?latitude={lat}&longitude={lon}&daily={VARIAVEIS_DIA}"
                   f"&forecast_days=16&timezone=America%2FRecife"))
@@ -98,10 +99,11 @@ def url_ibge():
 def baixar(inicio, fim, fontes=None, para_neon=False):
     """Baixa, guarda o bruto com SHA-256 e (opcional) grava no Neon. Uma falha não para as outras."""
     alvos = urls(inicio, fim)
-    try:
-        alvos.append(("ibge", "ibge_bairros_basico.zip", url_ibge()))
-    except Exception as e:
-        log(f"AVISO ibge: {e}")
+    if not fontes or "ibge" in fontes:
+        try:
+            alvos.append(("ibge", "ibge_bairros_basico.zip", url_ibge()))
+        except Exception as e:
+            log(f"AVISO ibge: {e}")
     if fontes:
         alvos = [a for a in alvos if a[0] in fontes]
     regs = []
@@ -225,8 +227,13 @@ def _num(v):
 
 def ler_infodengue(conteudo, doenca):
     """Uma linha por semana epidemiológica. O JSON traz data_iniSE em milissegundos ou texto."""
+    colunas = ["semana", "se", "doenca", "casos", "casos_est", "incidencia_100k", "nivel", "rt"]
     texto = conteudo.decode("utf-8").strip()
+    if not texto:
+        return pd.DataFrame(columns=colunas)
     t = pd.DataFrame(json.loads(texto)) if texto.startswith(("[", "{")) else pd.read_csv(io.StringIO(texto))
+    if t.empty:
+        return pd.DataFrame(columns=colunas)
     if isinstance(t, pd.DataFrame) and "data_iniSE" not in t and len(t.columns) == 1:
         t = pd.DataFrame(t.iloc[:, 0].tolist())
     d = t["data_iniSE"]

@@ -97,7 +97,7 @@ def efeito_por_coorte(s):
     colunas_saida = (["coorte"] + ordem +
                      ["armadilhas_tratadas", "variacao_tratadas", "variacao_controle", "efeito_ido", "efeito_ipo_pp"])
     if s.empty:
-        return pd.DataFrame(columns=colunas_saida)
+        return pd.DataFrame(columns=colunas_saida).assign(coorte=pd.Series(dtype="datetime64[ns]"))
     c = s.groupby(["coorte", "grupo", "janela"]).agg(
         armadilhas=("id_ovt", "nunique"), ovos=("ovos", "sum"), positivas=("positivas", "sum"),
         examinadas=("examinadas", "sum")).reset_index()

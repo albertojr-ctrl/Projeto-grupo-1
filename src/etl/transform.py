@@ -10,6 +10,8 @@ from pathlib import Path
 import certifi
 import pandas as pd
 from dotenv import load_dotenv
+from prefect import task
+from prefect.cache_policies import NO_CACHE
 from pymongo import MongoClient
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import DateType, LongType, StringType, StructField, StructType
@@ -101,7 +103,8 @@ class Transform:
 
     def para_data(self, df, colunas):
         for col in colunas:
-            df = df.withColumn(col, F.to_date(F.trim(F.col(col)), "yyyy-MM-dd"))
+            texto = F.trim(F.col(col))
+            df = df.withColumn(col, F.coalesce(F.to_date(texto, "yyyy-MM-dd"), F.to_date(texto, "dd/MM/yyyy")))
         return df
 
     def transform_chuva(self, df):
@@ -122,6 +125,7 @@ class Transform:
         df = df.dropna(subset=["data", "precipitacao_mm"]).dropDuplicates(["data"]).sort("data")
         return df
 
+    @task(cache_policy=NO_CACHE)
     def transform_to_silver(self, tabela: str):
         """Lê o bronze, transforma com a API de DataFrame do Spark e devolve um DataFrame Spark."""
         df = self.bronze_para_spark(self.ler_bronze(tabela))

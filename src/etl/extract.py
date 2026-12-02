@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 from prefect import task
 from prefect.cache_policies import NO_CACHE
+from prefect.tasks import exponential_backoff
 
 RAIZ = Path(__file__).resolve().parents[2]
 OPEN_METEO_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -44,12 +45,13 @@ class Extract:
         caminho = self._localizar(nome_arquivo)
         return pd.read_csv(caminho, sep=sep, encoding="utf-8-sig", low_memory=False)
 
-    @task(cache_policy=NO_CACHE, retries=3, retry_delay_seconds=15)
+    @task(cache_policy=NO_CACHE, retries=3, retry_delay_seconds=exponential_backoff(backoff_factor=10))
     def extract_api(
         self, data_inicio: str = DATA_INICIO_CHUVA, data_fim: str | None = None
     ) -> pd.DataFrame:
         """Baixa o histórico diário de chuva do Recife via Open-Meteo (camada Bronze)."""
-        data_fim = data_fim or (date.today() - timedelta(days=1)).isoformat()
+        # o endpoint archive do Open-Meteo tem ~5 dias de atraso na publicação
+        data_fim = data_fim or (date.today() - timedelta(days=6)).isoformat()
         parametros = {
             **RECIFE,
             "start_date": data_inicio,

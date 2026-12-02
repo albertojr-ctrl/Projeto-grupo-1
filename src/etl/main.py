@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import sys
-import time
-from datetime import datetime, timedelta
 from pathlib import Path
 
 # permite rodar tanto "python src/etl/main.py" quanto "PYTHONPATH=src python -m etl.main"
@@ -34,6 +32,7 @@ def _silenciar_connection_reset_windows():
 _silenciar_connection_reset_windows()
 
 from prefect import flow  # noqa: E402
+from prefect.schedules import Cron  # noqa: E402
 
 from etl.extract import Extract  # noqa: E402
 from etl.load import Load  # noqa: E402
@@ -67,27 +66,16 @@ def etl_ovitrampas():
     print("ETL finalizado!")
 
 
-def segundos_ate_proxima_execucao():
-    agora = datetime.now()
-    proxima = agora.replace(hour=HORA_EXECUCAO, minute=0, second=0, microsecond=0)
-    if proxima <= agora:
-        proxima += timedelta(days=1)
-    return (proxima - agora).total_seconds(), proxima
-
-
 def rodar_agendado():
-    while True:
-        espera, proxima = segundos_ate_proxima_execucao()
-        print(f"Próxima execução em {proxima:%d/%m/%Y %H:%M}. (Ctrl+C para parar)")
-        time.sleep(espera)
-        try:
-            etl_ovitrampas()
-        except Exception as erro:
-            print(f"Erro na execução do ETL: {erro}")
+    etl_ovitrampas.serve(
+        name="etl-ovitrampas-diario",
+        schedules=[Cron(f"0 {HORA_EXECUCAO} * * *", timezone="America/Recife")],
+        tags=["etl", "gevacz"],
+    )
 
 
 if __name__ == "__main__":
-    if "--agendar" in sys.argv:
+    if "--agendar" in sys.argv or "--serve" in sys.argv:
         rodar_agendado()
     else:
         etl_ovitrampas()

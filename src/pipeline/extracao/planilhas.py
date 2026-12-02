@@ -272,8 +272,12 @@ def ler_camadas(padrao_pasta, padrao_arquivo=r"\.shp$"):
             warnings.simplefilter("ignore")
             leitor = shapefile.Reader(str(arq), encoding=cod, encodingErrors="replace")
         nomes = [f[0] for f in leitor.fields[1:]]
-        cam = Camada(arquivo=str(arq.relative_to(pasta)),
-                     crs=arq.with_suffix(".prj").read_text(encoding="latin-1"))
+        prj = next((p for p in arq.parent.iterdir()
+                    if p.is_file() and p.stem.lower() == arq.stem.lower() and p.suffix.lower() == ".prj"), None)
+        if prj is None:
+            leitor.close()
+            raise FileNotFoundError(f"Arquivo de projeção (.prj) ausente para o shapefile: {arq}")
+        cam = Camada(arquivo=str(arq.relative_to(pasta)), crs=prj.read_text(encoding="latin-1"))
         for forma, rec in zip(leitor.shapes(), leitor.records()):
             cam.atributos.append({n: _valor_atributo(v) for n, v in zip(nomes, rec)})
             cam.geometrias.append(shape(forma.__geo_interface__))
