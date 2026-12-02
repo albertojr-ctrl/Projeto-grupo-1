@@ -13,8 +13,13 @@ from dotenv import load_dotenv
 from prefect import task
 from prefect.cache_policies import NO_CACHE
 from pymongo import MongoClient
-from pyspark.sql import SparkSession, functions as F
-from pyspark.sql.types import DateType, LongType, StringType, StructField, StructType
+
+try:
+    from pyspark.sql import SparkSession, functions as F
+    from pyspark.sql.types import DateType, LongType, StringType, StructField, StructType
+except ImportError:
+    SparkSession = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
 
 _RAIZ = Path(__file__).resolve().parents[2]
 for _arq in (_RAIZ / ".env.local", _RAIZ / ".env"):
@@ -33,11 +38,32 @@ def _mongo_uri() -> str:
     return uri
 
 
-def criar_spark() -> SparkSession:
-    if not (os.getenv("JAVA_HOME") or shutil.which("java")):
+def _detectar_java() -> bool:
+    """Verifica se o Java está disponível; no Windows procura também pastas padrão de JDK."""
+    if os.getenv("JAVA_HOME") or shutil.which("java"):
+        return True
+    if os.name == "nt":
+        for base in (
+            Path(r"C:\Program Files\Eclipse Adoptium"),
+            Path(r"C:\Program Files\Java"),
+            Path(r"C:\Program Files\Microsoft"),
+        ):
+            if base.exists():
+                for pasta in sorted(base.glob("jdk-*"), reverse=True):
+                    if (pasta / "bin" / "java.exe").exists():
+                        os.environ["JAVA_HOME"] = str(pasta)
+                        os.environ["PATH"] = f"{pasta / 'bin'};{os.environ.get('PATH', '')}"
+                        return True
+    return False
+
+
+def criar_spark():
+    if SparkSession is None:
+        raise RuntimeError("PySpark não instalado. Execute: pip install pyspark")
+    if not _detectar_java():
         raise RuntimeError(
-            "O PySpark precisa do Java (versão 8, 11 ou 17) instalado. Instale um JDK "
-            "(ex.: Temurin 17 em https://adoptium.net) e configure o JAVA_HOME. No Colab o Java já vem pronto."
+            "O PySpark precisa do Java (versão 17+) instalado. Instale um JDK "
+            "(ex.: Temurin 17 em https://adoptium.net) e configure o JAVA_HOME."
         )
     spark = (
         SparkSession.builder.appName("ETL-Ovitrampas")
@@ -54,12 +80,21 @@ def criar_spark() -> SparkSession:
 
 
 class Transform:
-    """Camada de transformação Bronze (Mongo) -> Silver usando PySpark."""
+    """Camada de transformação Bronze (Mongo) -> Silver usando PySpark (ou pandas se sem Java)."""
 
-    def __init__(self, spark: SparkSession | None = None):
+    def __init__(self, spark=None):
         self.client = MongoClient(_mongo_uri(), tlsCAFile=certifi.where())
         self.db_name = "OVITRAMPAS"
-        self.spark = spark or criar_spark()
+        if spark is not None:
+            self.spark = spark
+        elif SparkSession is not None and _detectar_java():
+            self.spark = criar_spark()
+        else:
+            print(
+                "AVISO: Java/PySpark não encontrado nesta máquina; usando transformação Silver "
+                "equivalente em pandas (instale JDK 17 para rodar com PySpark)."
+            )
+            self.spark = None
 
     def ler_bronze(self, collection_name: str) -> pd.DataFrame:
         """Lê a coleção bronze do Mongo e devolve um DataFrame do pandas."""
@@ -145,10 +180,111 @@ class Transform:
                    if c in df.columns]
         return df.select(*selecao).dropna(subset=["semana"]).dropDuplicates(["semana"]).sort("semana")
 
+    def _transformar_pandas(self, pdf: pd.DataFrame, tabela: str) -> pd.DataFrame:
+        """Transformação Silver equivalente em pandas quando o Java/PySpark não está disponível."""
+        pdf = pdf.copy()
+
+        def _texto(cols):
+            for c in cols:
+                if c in pdf.columns:
+                    pdf[c] = pdf[c].astype("string").str.strip()
+
+        def _maiusculo(cols):
+            for c in cols:
+                if c in pdf.columns:
+                    pdf[c] = pdf[c].astype("string").str.upper()
+
+        def _inteiro(cols):
+            for c in cols:
+                if c in pdf.columns:
+                    num = pd.to_numeric(pdf[c], errors="coerce")
+                    pdf[c] = pd.array([int(v) if pd.notna(v) else pd.NA for v in num], dtype="Int64")
+
+        def _decimal(cols):
+            for c in cols:
+                if c in pdf.columns:
+                    pdf[c] = pd.to_numeric(pdf[c], errors="coerce").astype("float64")
+
+        def _data(cols):
+            for c in cols:
+                if c in pdf.columns:
+                    t = pdf[c].astype("string").str.strip()
+                    iso = pd.to_datetime(t, format="%Y-%m-%d", errors="coerce")
+                    br = pd.to_datetime(t, format="%d/%m/%Y", errors="coerce")
+                    pdf[c] = iso.fillna(br)
+
+        if tabela == "chuva":
+            pdf = pdf.rename(
+                columns={
+                    "time": "data",
+                    "precipitation_sum": "precipitacao_mm",
+                    "rain_sum": "chuva_mm",
+                    "precipitation_hours": "horas_precipitacao",
+                }
+            )
+            _data(["data"])
+            _decimal(["precipitacao_mm", "chuva_mm", "horas_precipitacao", "latitude", "longitude"])
+            _texto(["unidade_precipitacao"])
+            pdf["cidade"] = pd.Series("RECIFE", index=pdf.index, dtype="string")
+            pdf = pdf.dropna(subset=["data", "precipitacao_mm"]).drop_duplicates(subset=["data"]).sort_values("data")
+            return pdf.reset_index(drop=True)
+
+        if tabela == "casos_dengue":
+            bruto = pdf["data_iniSE"].astype("string").str.strip()
+            num = pd.to_numeric(bruto, errors="coerce")
+            datas_epoch = pd.to_datetime(num, unit="ms", errors="coerce").dt.normalize()
+            datas_iso = pd.to_datetime(bruto, format="%Y-%m-%d", errors="coerce")
+            pdf["semana"] = datas_iso.fillna(datas_epoch)
+            _inteiro(["SE", "casos", "nivel"])
+            _decimal(["casos_est", "p_inc100k", "Rt"])
+            pdf = pdf.rename(columns={"SE": "semana_epi", "p_inc100k": "incidencia_100k", "Rt": "rt"})
+            _texto(["doenca"])
+            selecao = [
+                c
+                for c in ("semana", "semana_epi", "doenca", "casos", "casos_est", "incidencia_100k", "nivel", "rt")
+                if c in pdf.columns
+            ]
+            pdf = pdf[selecao].dropna(subset=["semana"]).drop_duplicates(subset=["semana"]).sort_values("semana")
+            return pdf.reset_index(drop=True)
+
+        _texto(["arquivo", "aba", "bairro", "id_ovt", "agente_matricula"])
+        _maiusculo(["bairro", "id_ovt"])
+        _inteiro(["linha", "ano", "distrito", "qt"])
+
+        if tabela == "cadastro":
+            _texto(["endereco"])
+            pdf["latitude_texto"] = pdf["latitude"]
+            pdf["longitude_texto"] = pdf["longitude"]
+            _texto(["latitude_texto", "longitude_texto"])
+            _decimal(["latitude", "longitude"])
+            _data(["data_cadastro"])
+        elif tabela == "monitoramento":
+            _texto(["bairro_area", "tecnico_lab", "observacao"])
+            _maiusculo(["bairro_area"])
+            _inteiro(["coluna_ciclo", "ciclo", "numero_ovos"])
+            _data(
+                [
+                    "data_campo",
+                    "data_entrega_apoio",
+                    "data_entrega_lab",
+                    "data_leitura",
+                    "data_digitacao",
+                    "data_envio_ds",
+                ]
+            )
+
+        return pdf.drop_duplicates().reset_index(drop=True)
+
     @task(cache_policy=NO_CACHE)
     def transform_to_silver(self, tabela: str):
-        """Lê o bronze, transforma com a API de DataFrame do Spark e devolve um DataFrame Spark."""
-        df = self.bronze_para_spark(self.ler_bronze(tabela))
+        """Lê o bronze, transforma em Silver com PySpark (ou fallback pandas) e devolve o DataFrame."""
+        pdf_bronze = self.ler_bronze(tabela)
+        if self.spark is None:
+            pdf = self._transformar_pandas(pdf_bronze, tabela)
+            print(f"dados de '{tabela}' transformados em silver (pandas fallback)! {len(pdf)} linhas")
+            return pdf
+
+        df = self.bronze_para_spark(pdf_bronze)
 
         if tabela == "chuva":
             df = self.transform_chuva(df)
@@ -196,6 +332,9 @@ class Transform:
 
     def spark_para_pandas(self, df) -> pd.DataFrame:
         """Converte o DataFrame Spark para pandas mantendo tipos da Silver para carga no Neon."""
+        if isinstance(df, pd.DataFrame):
+            return df
+
         datas = [c.name for c in df.schema.fields if isinstance(c.dataType, DateType)]
         for col in datas:
             df = df.withColumn(col, F.date_format(col, "yyyy-MM-dd"))

@@ -14,7 +14,7 @@ adaptado ao domínio da GEVACZ Recife.
 
 ## Como executar
 
-Preencha `MONGODB_uri` e `DATABASE_URL` no `.env.local` (veja `.env.example`) e execute (requer Java 17+ e `pyspark`, `pymongo`, `sqlalchemy`, `prefect`, `certifi`, `requests`):
+Preencha `MONGODB_uri` e `DATABASE_URL` no `.env.local` (veja `.env.example`) e execute com `pyspark`, `pymongo`, `sqlalchemy`, `prefect`, `certifi` e `requests` (usa **PySpark** automaticamente quando Java 17+ está instalado; sem Java, avisa e aplica a transformação equivalente em pandas):
 
 ```powershell
 python main.py --etl            # ou: python src/etl/main.py
