@@ -16,7 +16,7 @@ sys.path.insert(0, str(RAIZ / "src" / "app"))
 
 import auth  # noqa: E402
 from mcp_server import servidor  # noqa: E402
-from mcp_server.assistente import AssistenteGPT  # noqa: E402
+from mcp_server.assistente import AssistenteDeepSeek  # noqa: E402
 from mcp_server.banco import BancoRecortadoSQLite, BancoSQLite, BancoSQLiteComLimite  # noqa: E402
 
 
@@ -119,7 +119,7 @@ def test_assistente_gera_sql_limpo_e_explica(monkeypatch):
             "Existem 4 leituras registradas.",
         ]
     )
-    gpt = AssistenteGPT("chave-falsa", cliente=fake)
+    gpt = AssistenteDeepSeek("chave-falsa", cliente=fake)
     assert gpt.modelo == "modelo-teste-env"
     sql = gpt.gerar_sql("Quantas leituras?", "- leituras: id_ovt (TEXT)")
     assert sql == "SELECT COUNT(*) AS total FROM leituras;"
@@ -137,7 +137,7 @@ def test_servidor_mcp_ferramentas_via_fastmcp_client(sqlite_teste, monkeypatch):
         ]
     )
     monkeypatch.setattr(servidor, "_obter_banco", lambda: BancoSQLiteComLimite(sqlite_teste, limite=50))
-    monkeypatch.setattr(servidor, "_obter_assistente", lambda: AssistenteGPT("chave-falsa", cliente=fake))
+    monkeypatch.setattr(servidor, "_obter_assistente", lambda: AssistenteDeepSeek("chave-falsa", cliente=fake))
 
     async def rodar():
         async with Client(servidor.mcp) as cliente:
@@ -179,7 +179,7 @@ def test_assistente_padrao_usa_deepseek(monkeypatch):
     monkeypatch.delenv("MODELO", raising=False)
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     monkeypatch.setattr(assistente, "OpenAI", _openai_fake)
-    ia = AssistenteGPT("chave-deepseek")
+    ia = AssistenteDeepSeek("chave-deepseek")
     assert ia.modelo == "deepseek-v4.1-flash-1017"
     assert chamado == {"api_key": "chave-deepseek", "base_url": "https://api.deepseek.com"}
 

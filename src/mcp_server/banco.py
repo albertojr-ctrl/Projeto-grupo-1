@@ -1,4 +1,4 @@
-"""Acesso somente leitura aos bancos do MIRAVEC (Aula 11: BancoNeon e BancoComLimite)."""
+"""Acesso somente leitura aos bancos do MIRAVEC (Neon PostgreSQL e SQLite)."""
 
 import re
 import sqlite3

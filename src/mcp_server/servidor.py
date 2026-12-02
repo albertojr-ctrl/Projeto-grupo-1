@@ -1,4 +1,4 @@
-"""Servidor MCP do MIRAVEC com FastMCP (Aula 11: Neon/SQLite + DeepSeek).
+"""Servidor MCP do MIRAVEC com FastMCP (Neon/SQLite + DeepSeek).
 
     python src/mcp_server/servidor.py
     fastmcp dev inspector src/mcp_server/servidor.py
@@ -11,10 +11,10 @@ from dotenv import load_dotenv
 from fastmcp import FastMCP
 
 try:
-    from .assistente import MODELO_PADRAO, AssistenteGPT
+    from .assistente import MODELO_PADRAO, AssistenteDeepSeek
     from .banco import BancoComLimite, BancoSQLiteComLimite
 except ImportError:
-    from assistente import MODELO_PADRAO, AssistenteGPT
+    from assistente import MODELO_PADRAO, AssistenteDeepSeek
     from banco import BancoComLimite, BancoSQLiteComLimite
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -47,11 +47,11 @@ def _obter_assistente():
     )
     if not chave:
         raise RuntimeError(
-            "Chave de API não encontrada. Defina DEEPSEEK_API_KEY (ou GPT) no .env.local."
+            "Chave de API não encontrada. Defina DEEPSEEK_API_KEY no .env.local."
         )
     modelo = os.getenv("MODELO") or MODELO_PADRAO
     base_url = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL")
-    return AssistenteGPT(chave, modelo=modelo, base_url=base_url)
+    return AssistenteDeepSeek(chave, modelo=modelo, base_url=base_url)
 
 
 # 3) Cada função com @mcp.tool vira uma ferramenta disponível para a IA

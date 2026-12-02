@@ -1,14 +1,15 @@
-"""Classe AssistenteGPT (Aula 11) adaptada para DeepSeek e MIRAVEC."""
+"""Assistente DeepSeek para geração de SQL e interpretação de dados do MIRAVEC."""
 
 import os
+# A API oficial da DeepSeek segue o protocolo OpenAI; usa-se o SDK openai com base_url=URL_DEEPSEEK
 from openai import OpenAI
 
 MODELO_PADRAO = "deepseek-v4.1-flash-1017"
 URL_DEEPSEEK = "https://api.deepseek.com"
 
 
-class AssistenteGPT:
-    """Usa o SDK compatível com OpenAI (padrão DeepSeek) para gerar SQL e explicar resultados."""
+class AssistenteDeepSeek:
+    """Usa a API da DeepSeek (protocolo compatível OpenAI) para gerar SQL e explicar resultados."""
 
     def __init__(self, chave_api, modelo=None, base_url=None, cliente=None):
         self.modelo = modelo or os.getenv("MODELO") or MODELO_PADRAO
