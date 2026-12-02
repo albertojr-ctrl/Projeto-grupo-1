@@ -166,3 +166,21 @@ def test_listar_tabelas_nao_e_truncado_pelo_limite(sqlite_teste):
     assert db.listar_tabelas() == ["cobertura", "indices_bairro", "leituras"]
     assert len(db.consultar("SELECT * FROM leituras")) == 1
 
+
+def test_assistente_padrao_usa_deepseek(monkeypatch):
+    from mcp_server import assistente
+
+    chamado = {}
+
+    def _openai_fake(**kwargs):
+        chamado.update(kwargs)
+        return SimpleNamespace()
+
+    monkeypatch.delenv("MODELO", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(assistente, "OpenAI", _openai_fake)
+    ia = AssistenteGPT("chave-deepseek")
+    assert ia.modelo == "deepseek-v4.1-flash-1017"
+    assert chamado == {"api_key": "chave-deepseek", "base_url": "https://api.deepseek.com"}
+
+
