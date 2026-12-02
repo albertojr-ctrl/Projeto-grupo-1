@@ -13,6 +13,7 @@ Tabelas:
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -87,9 +88,9 @@ class Armazenamento:
         if url is None:
             ler_env_local()
             url = os.environ.get("DATABASE_URL_UNPOOLED") or os.environ.get("DATABASE_URL")
-        self.url = url
+        self.url = re.sub(r"^postgres(ql)?(\+[a-z0-9]+)?://", "postgresql://", url.strip()) if url else ""
         self.caminho_sqlite = caminho_sqlite or SQLITE_APP
-        self.postgres = bool(url)
+        self.postgres = bool(self.url)
         self.criar_tabelas()
 
     @property

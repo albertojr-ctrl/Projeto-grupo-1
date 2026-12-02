@@ -300,3 +300,93 @@ def test_shapefile_volta_do_banco_com_o_mesmo_ponto():
     volta = tabela_para_camadas(camadas_para_tabela([cam], "edl"))[0]
     assert volta.atributos == cam.atributos and volta.crs == crs
     assert [(g.x, g.y) for g in volta.geometrias] == [(g.x, g.y) for g in cam.geometrias]
+
+
+def test_neon_extrair_ignora_id_nulo_e_distrito_fora_da_faixa(monkeypatch):
+    from unittest.mock import MagicMock
+    from pipeline.extracao import neon
+
+    col_m = ["arquivo", "aba", "linha", "ano", "ciclo", "distrito", "bairro", "bairro_area", "id_ovt",
+             "numero_ovos", "observacao", "data_campo", "data_leitura", "data_digitacao", "data_envio_ds"]
+    df_m = pd.DataFrame([
+        ("g.xlsx", "C1", 2, 2026, 1, 6, "Boa Viagem", "BV", "BVG 1", 50, None, "2026-02-01", None, None, None),
+        ("g.xlsx", "C1", 3, 2026, 1, 9, "Boa Viagem", "BV", "BVG 2", 30, None, "2026-02-01", None, None, None),
+        ("g.xlsx", "C1", 4, 2026, 1, 6, "Boa Viagem", "BV", None, None, None, None, None, None, None),
+    ], columns=col_m)
+    df_cad = pd.DataFrame([("BVG 1", -8.12, -34.90, "-8.12", "-34.90")],
+                          columns=["id_ovt", "latitude", "longitude", "latitude_texto", "longitude_texto"])
+    con = MagicMock()
+    con.__enter__.return_value = con
+    con.execute.return_value = [(c,) for c in df_cad.columns]
+    monkeypatch.setattr(neon, "conectar", lambda url=None: con)
+    monkeypatch.setattr(neon, "existe", lambda c, t: True)
+    monkeypatch.setattr(neon, "consultar", lambda c, sql: df_m if "monitoramento" in sql else df_cad)
+    monkeypatch.setattr(neon, "extrair_cadastros",
+                        lambda c: dict(edl_abas={}, camadas_edl=[], camadas_bairros=[], digital=[]))
+
+    res = neon.extrair("postgresql://u:s@host/db")
+    assert list(res["leituras_2026"].id_ovt) == ["BVG1", "BVG2"]
+    assert res["leituras_2026"].ds.iloc[0] == "VI" and pd.isna(res["leituras_2026"].ds.iloc[1])
+
+
+def test_neon_gravar_tabela_converte_pd_na_para_none():
+    from unittest.mock import MagicMock
+    from pipeline.extracao import neon
+
+    gravadas = []
+
+    class _CopyFake:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def write_row(self, linha): gravadas.append(linha)
+
+    con = MagicMock()
+    con.cursor.return_value.copy.return_value = _CopyFake()
+    df = pd.DataFrame({"n": pd.Series([1, pd.NA], dtype="Int64"),
+                       "txt": pd.Series(["ok", pd.NA], dtype="string")})
+    neon.gravar_tabela(con, "teste", df)
+    assert gravadas == [[1, "ok"], [None, None]]
+
+
+def test_persistencia_sem_ano_anterior_nao_falha():
+    tidy = pd.DataFrame(dict(
+        id_ovt=["A1", "A2"], ds=["VI", "VI"], bairro=["BOA VIAGEM", "BOA VIAGEM"],
+        dt_coleta=pd.to_datetime(["2026-05-01", "2026-05-01"]),
+        examinada=[True, True], positiva=[True, True], n_ovos=[100.0, 200.0],
+    ))
+    cob = pd.DataFrame(dict(
+        id_ovt=["A1", "A2"], ds=["VI", "VI"], bairro=["BOA VIAGEM", "BOA VIAGEM"],
+        dist_edl_m=[100.0, 900.0], edl_oculta_no_bairro=[False, False],
+    ))
+    p = mapa.persistencia(tidy, cob).iloc[0]
+    assert p.armadilhas_nas_duas == 0 and pd.isna(p.pct_ja_eram_quentes) and pd.isna(p.correlacao_spearman_ido)
+
+
+def test_efeito_por_coorte_vazio_preserva_tipo_data():
+    vazio = pd.DataFrame(columns=["coorte", "id_ovt", "grupo", "janela", "ovos", "positivas", "examinadas"])
+    coortes = eficacia.efeito_por_coorte(vazio)
+    assert coortes.empty and list(coortes.coorte.dt.strftime("%Y-%m-%d")) == []
+
+
+def test_ler_camadas_avisa_prj_ausente_e_aceita_maiuscula(tmp_path, monkeypatch):
+    import shapefile
+    from pipeline.extracao import planilhas
+
+    pasta = tmp_path / "ESTAÇÕES DISSEMINADORAS shapefile" / "DS 1"
+    pasta.mkdir(parents=True)
+    arq = pasta / "edl.shp"
+    w = shapefile.Writer(str(arq), shapeType=shapefile.POINT)
+    w.field("NOME", "C")
+    w.point(-34.9, -8.1)
+    w.record("UBS")
+    w.close()
+
+    orig_lp = planilhas.localizar_pasta
+    monkeypatch.setattr(planilhas, "localizar_pasta", lambda pat, pasta=tmp_path: orig_lp(pat, pasta))
+    with pytest.raises(FileNotFoundError, match=r"\.prj"):
+        planilhas.ler_camadas(r"^ESTA.*DISSEMINADORAS")
+
+    (pasta / "edl.PRJ").write_text('GEOGCS["WGS 84"]', encoding="latin-1")
+    camadas = planilhas.ler_camadas(r"^ESTA.*DISSEMINADORAS")
+    assert len(camadas) == 1 and camadas[0].crs == 'GEOGCS["WGS 84"]'
+

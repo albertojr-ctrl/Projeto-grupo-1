@@ -92,7 +92,7 @@ class BancoNeon(_BaseBanco):
         """
         return [
             linha["table_name"]
-            for linha in self.consultar(sql)
+            for linha in BancoNeon.consultar(self, sql)
             if linha["table_name"] not in TABELAS_RESTRITAS
         ]
 
@@ -162,7 +162,7 @@ class BancoSQLite(_BaseBanco):
         """
         return [
             linha["name"]
-            for linha in self.consultar(sql)
+            for linha in BancoSQLite.consultar(self, sql)
             if linha["name"] not in TABELAS_RESTRITAS
         ]
 

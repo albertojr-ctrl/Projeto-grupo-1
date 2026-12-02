@@ -94,3 +94,24 @@ def test_por_bairro_calcula_taxa_por_10_mil():
     pop = pd.DataFrame(dict(bairro=["BOA VIAGEM"], populacao=[124000], area_km2=[7.5]))
     r = contexto.por_bairro(ranking, edl, pop).iloc[0]
     assert r.armadilhas_por_10mil_hab == 10.0 and r.edls_por_10mil_hab == 5.0
+
+
+def test_infodengue_vazio_retorna_tabela_vazia():
+    t = externas.ler_infodengue(b"[]", "zika")
+    assert t.empty and "semana" in t.columns
+
+
+def test_baixar_sem_ibge_nao_consulta_ftp_e_omite_historico_futuro(tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+
+    monkeypatch.setattr(externas, "DIR_EXTERNAS", tmp_path)
+    monkeypatch.setattr(externas, "url_ibge", lambda: (_ for _ in ()).throw(AssertionError("não deveria consultar IBGE")))
+    payload = json.dumps({"daily": {"time": ["2026-01-01"], "precipitation_sum": [0.0],
+                                    "temperature_2m_mean": [27.0], "temperature_2m_max": [30.0],
+                                    "temperature_2m_min": [24.0]}}).encode()
+    monkeypatch.setattr(externas, "_get", lambda url, timeout=90: payload)
+    hoje = dt.date.today()
+    regs = externas.baixar(hoje, hoje, fontes=["openmeteo"])
+    assert list(regs.arquivo) == ["openmeteo/openmeteo_previsao.json"]
+

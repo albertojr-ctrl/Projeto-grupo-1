@@ -75,9 +75,16 @@ def hash_tabela(df):
 
 
 def _squish_upper(v):
-    if v is None or (isinstance(v, float) and v != v):
+    if pd.isna(v):
         return None
     return " ".join(str(v).split()).upper() or None
+
+
+def _ds_romano(d):
+    if pd.isna(d):
+        return None
+    indice = int(d) - 1
+    return DS_ROMANO[indice] if 0 <= indice < len(DS_ROMANO) else None
 
 
 def extrair(url=None):
@@ -108,11 +115,11 @@ def extrair(url=None):
 
     base = pd.DataFrame(dict(
         ano=pd.to_numeric(m.ano).astype("Int64"), ciclo=pd.to_numeric(m.ciclo).astype("Int64"),
-        ds=[DS_ROMANO[int(d) - 1] if pd.notna(d) else None for d in m.distrito],
+        ds=[_ds_romano(d) for d in m.distrito],
         bairro=[_squish_upper(v) for v in m.bairro],
         bairro_area=[_squish_upper(v) for v in m.bairro_area],
-        id_ovt_cru=[" ".join(str(v).split()) if v is not None else None for v in m.id_ovt],
-        id_ovt=[normalizar_id_ovt(re.sub(r"[/-]", "", v)) if v is not None else None for v in m.id_ovt],
+        id_ovt_cru=[" ".join(str(v).split()) if pd.notna(v) else None for v in m.id_ovt],
+        id_ovt=[normalizar_id_ovt(re.sub(r"[/-]", "", str(v))) if pd.notna(v) else None for v in m.id_ovt],
         n_ovos=pd.to_numeric(m.numero_ovos, errors="coerce").astype(float),
         obs=[_squish_upper(v) for v in m.observacao],
         dt_coleta=[como_data(v) for v in m.data_campo], dt_leitura=[como_data(v) for v in m.data_leitura],
@@ -222,7 +229,7 @@ def gravar_tabela(con, nome, df, substituir=True):
                 ", ".join(f'"{c}" {t}' for c, t in tipos.items()) + ")")
     with con.cursor().copy(f'COPY "{nome}" ({", ".join(chr(34) + c + chr(34) for c in df)}) FROM STDIN') as cp:
         for r in df.itertuples(index=False):
-            cp.write_row([None if (v is None or (isinstance(v, float) and v != v)) else v for v in r])
+            cp.write_row([None if pd.isna(v) else v for v in r])
 
 
 def carregar_cadastros():

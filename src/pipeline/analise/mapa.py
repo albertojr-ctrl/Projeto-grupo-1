@@ -24,7 +24,7 @@ def armadilhas_no_periodo(tidy, cobertura, raio_m=RAIO_PADRAO_M, excluir=(), fim
     j = tidy[tidy.dt_coleta.notna() & (tidy.dt_coleta >= ini) & (tidy.dt_coleta <= fim)]
     por = calcular_indices(j, ["id_ovt"])
     arm = cobertura[~cobertura.id_ovt.isin(set(excluir))].merge(por, on="id_ovt", how="inner")
-    corte = float(np.nanquantile(arm.ido, QUANTIL_QUENTE))
+    corte = float(np.nanquantile(arm.ido, QUANTIL_QUENTE)) if arm.ido.notna().any() else float("nan")
     arm["quente"] = arm.ido.notna() & (arm.ido >= corte)
     arm["prioridade"] = arm.quente & (arm.dist_edl_m > raio_m) & ~arm.edl_oculta_no_bairro
     arm.attrs.update(janela=(ini, fim), corte=corte)
@@ -61,13 +61,16 @@ def persistencia(tidy, cobertura, excluir=(), raio_m=RAIO_PADRAO_M):
     top_antes = set(prioridade_bairros(antes, raio_m).bairro[:10])
     repetidos = [b for b in top_agora if b in top_antes]
     fmt = lambda j: f"{j[0]:%Y-%m-%d} a {j[1]:%Y-%m-%d}"
+    quentes_agora = int(par.quente.sum())
+    pct_ja_eram = round(100 * par.quente_antes[par.quente].mean()) if quentes_agora else np.nan
+    corr = round(par.ido.corr(par.ido_antes, method="spearman"), 2) if len(par) >= 2 else np.nan
     return pd.DataFrame([dict(
         janela_atual=fmt(agora.attrs["janela"]), janela_ano_anterior=fmt(antes.attrs["janela"]),
-        armadilhas_nas_duas=len(par), quentes_agora=int(par.quente.sum()),
+        armadilhas_nas_duas=len(par), quentes_agora=quentes_agora,
         quentes_agora_que_ja_eram=int((par.quente & par.quente_antes).sum()),
-        pct_ja_eram_quentes=round(100 * par.quente_antes[par.quente].mean()),
+        pct_ja_eram_quentes=pct_ja_eram,
         pct_esperado_ao_acaso=25,  # um quartil
-        correlacao_spearman_ido=round(par.ido.corr(par.ido_antes, method="spearman"), 2),
+        correlacao_spearman_ido=corr,
         bairros_top10_nos_dois_anos=len(repetidos), bairros_top10_repetidos="; ".join(repetidos))])
 
 

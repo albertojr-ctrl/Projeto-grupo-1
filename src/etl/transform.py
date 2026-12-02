@@ -101,7 +101,8 @@ class Transform:
 
     def para_data(self, df, colunas):
         for col in colunas:
-            df = df.withColumn(col, F.to_date(F.trim(F.col(col)), "yyyy-MM-dd"))
+            texto = F.trim(F.col(col))
+            df = df.withColumn(col, F.coalesce(F.to_date(texto, "yyyy-MM-dd"), F.to_date(texto, "dd/MM/yyyy")))
         return df
 
     def transform_chuva(self, df):

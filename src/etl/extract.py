@@ -49,7 +49,8 @@ class Extract:
         self, data_inicio: str = DATA_INICIO_CHUVA, data_fim: str | None = None
     ) -> pd.DataFrame:
         """Baixa o histórico diário de chuva do Recife via Open-Meteo (camada Bronze)."""
-        data_fim = data_fim or (date.today() - timedelta(days=1)).isoformat()
+        # o endpoint archive do Open-Meteo tem ~5 dias de atraso na publicação
+        data_fim = data_fim or (date.today() - timedelta(days=6)).isoformat()
         parametros = {
             **RECIFE,
             "start_date": data_inicio,
