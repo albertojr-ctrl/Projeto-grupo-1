@@ -20,7 +20,7 @@
 ## 2. Desafios de Ingestão, Limpeza e Linhagem (Slides 4–7)
 
 - **Extração determinística (`pipeline/extracao/`):**
-  - Integração com ETL externo (PySpark/MongoDB → Neon silver) com diagnóstico e correção documentada de 3 defeitos (`integracao/etl-gevacz/README.md`), preservando `latitude_texto` e `longitude_texto` para não perder **256 armadilhas** no cast numérico do ETL.
+  - Integração com ETL externo (PySpark/MongoDB → Neon silver) com diagnóstico e correção documentada dos defeitos do ETL (`DECISOES-DE-LIMPEZA.md`, itens 28 e 29), preservando `latitude_texto` e `longitude_texto` para não perder **256 armadilhas** no cast numérico do ETL.
   - Leitor unificado por célula (`celula()`) garantindo que a limpeza produza o mesmo resultado vindo do Neon ou das planilhas locais.
 - **Normalização e auditoria valor a valor (`pipeline/tratamento.py`, `DECISOES-DE-LIMPEZA.md`):**
   - **Chaves (`normalizar_id_ovt`):** remove espaços, traços e barras (`REC 1001` = `REC1001`; `ROS/2001` = `ROS2001`), recuperando **+365 armadilhas** no cruzamento (de 2.506 para 2.871 casadas).
@@ -81,8 +81,8 @@ Durante a auditoria pré-SR2, corrigimos dois vieses metodológicos relevantes (
   - Tempo de execução caiu de **~3 min para 12,7 s** (cálculo matricial com `numpy` e escrita atômica em SQLite).
   - **Paridade 100% verificada** arquivo por arquivo contra a versão em R (`DECISOES-DE-LIMPEZA.md`, item 41).
   - Unificou o idioma de ponta a ponta (ingestão Neon + pipeline + app Streamlit + testes `pytest`), mantendo o **R no relatório Quarto** (`reports/relatorio-eda.qmd`), que consome os CSVs tratados.
-- **Arquivamento do Power BI (`bi/ARQUIVADO.md`):**
-  - Substituído pelo app Streamlit (`app/miravec_app.py`) com autenticação (`bcrypt`), isolamento de escopo no servidor (`dados.recortar()`) para 3 perfis (Gestor, Gerente de DS, Agente de Campo) e fluxo bidirecional de conferência das **288 pendências** na origem — evitando duplicidade de produtos.
+- **App Streamlit como produto (`src/app/miravec_app.py`):**
+  - Autenticação (`bcrypt`), isolamento de escopo no servidor (`dados.recortar()`) para 3 perfis (Gestor, Gerente de DS, Agente de Campo) e fluxo bidirecional de conferência das **288 pendências** na origem.
 - **Próximos passos pós-SR2 (`docs/roadmap.md`):**
   1. Gravar a camada analítica no Neon (`miravec_saida`) e adicionar cache/pushdown SQL no app para hospedagem em nuvem.
   2. Obter `INMET_TOKEN` (ou CSV anual) e rodar `externas --neon` no ambiente com `.env.local`.

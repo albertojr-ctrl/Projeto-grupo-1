@@ -40,9 +40,6 @@ node_modules/
 # Dependencias dos testes da pagina web
 tests/web/node_modules/
 
-# Power BI: arquivos locais do Desktop (cache e configuracao de cada maquina)
-**/.pbi/localSettings.json
-**/.pbi/cache.abf
 __pycache__/
 /miravec_app.html
 
