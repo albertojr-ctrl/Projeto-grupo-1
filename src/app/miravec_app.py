@@ -449,12 +449,15 @@ def pagina_contexto() -> None:
     s = dados.contexto_semanal(u)
     if s.empty:
         st.warning(
-            "Ainda não há dados externos carregados no banco analítico. No terminal (com o `.venv` ativo), rode:\n\n"
-            "```powershell\n"
-            '$env:PYTHONPATH = "src"\n'
-            "python -m pipeline.extracao.externas\n"
-            "python main.py --fonte planilhas --forcar\n"
-            "```"
+            "Ainda não há dados externos no banco analítico. As respostas do InfoDengue, do Open-Meteo e "
+            "do IBGE são baixadas numa etapa à parte, e o pipeline precisa rodar de novo depois dela.\n\n"
+            "Com Docker:\n"
+            "```\n"
+            "docker compose run --rm pipeline python -m pipeline.extracao.externas\n"
+            "docker compose run --rm pipeline python main.py --fonte planilhas --forcar\n"
+            "```\n"
+            "Sem Docker, da raiz do projeto: `PYTHONPATH=src python -m pipeline.extracao.externas` e "
+            "`python main.py --fonte planilhas --forcar`."
         )
         return
     s = s.assign(semana=pd.to_datetime(s.semana)).sort_values("semana")

@@ -153,6 +153,7 @@ python tests/conferencia_manual_indices.py                # IPO e IDO à mão
 quarto render reports/relatorio-eda.qmd                   # relatório (R com dplyr, ggplot2, patchwork, sf)
 
 # ou tudo via Docker (Python 3.12 + OpenJDK para PySpark, sem instalar localmente):
+docker compose run --rm pipeline python -m pipeline.extracao.externas   # APIs externas (tela Contexto)
 docker compose run --rm pipeline
 docker compose up app                                     # http://localhost:8501
 ```
