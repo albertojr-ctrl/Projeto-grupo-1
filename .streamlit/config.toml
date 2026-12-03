@@ -9,12 +9,17 @@ gatherUsageStats = false
 # fundo #121614, texto #e8ebe6, azul da EDL #3987e5. Fontes: Public Sans e IBM Plex Mono.
 [theme]
 base = "dark"
+# O azul da EDL. Ele também colore o texto do controle deslizante sobre o fundo (5,0:1). Texto
+# branco sobre ele daria só 3,6:1, então o fundo dos botões principais é escurecido à parte, em
+# miravec_app.py (_estilo_global). Nenhum azul passa nos dois casos ao mesmo tempo.
 primaryColor = "#3987E5"
 backgroundColor = "#121614"
 secondaryBackgroundColor = "#1E2320"
 textColor = "#E8EBE6"
 borderColor = "#2E3430"
 linkColor = "#6DA7EC"
+# código no meio do texto: o verde padrão do tema escuro dava 4,3:1 sobre o fundo
+codeTextColor = "#6FAE92"
 font = "Public Sans:https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
 

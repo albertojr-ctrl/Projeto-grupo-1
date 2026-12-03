@@ -143,3 +143,32 @@ h3). O resultado final está em `acessibilidade/resumo.md`.
 
 Ferramentas automáticas pegam só parte dos problemas. O teste com usuário da GEVACZ (roteiro
 em `docs/validacao/`) é o que fecha o épico.
+
+## 9. App Streamlit (versão final)
+
+Com o app migrado para o Streamlit, a mesma auditoria foi refeita nele. Com o app no ar
+(`streamlit run streamlit_app.py`), `cd tests/web && node auditar_streamlit.js` entra pelos
+três botões de demonstração (gestor, gerente do DS VI, agente de Boa Viagem), abre cada tela
+do menu e roda o axe-core com as regras WCAG 2.0, 2.1 e 2.2 (A e AA). Para auditar o app
+publicado: `MIRAVEC_URL=https://...streamlit.app node auditar_streamlit.js`. O relatório fica
+em `docs/acessibilidade/streamlit/` (`resumo.md` e `axe.json`), e o script sai com erro se
+houver violação séria ou crítica.
+
+Resultado final: **30 telas, nenhuma violação**. Rodado sobre a cópia pública do banco, a mesma
+que o Streamlit Community Cloud lê.
+
+As rodadas anteriores acharam três problemas de contraste, todos corrigidos:
+
+| Onde | Antes | Correção | Depois |
+|---|---|---|---|
+| Botão principal (texto branco sobre o azul da EDL) | 3,6:1 | fundo do botão escurecido para `#2B6FCB` (CSS em `_estilo_global`, `miravec_app.py`) | 4,95:1 |
+| Código no meio do texto | 4,3:1 | `codeTextColor = "#6FAE92"` em `.streamlit/config.toml` | 6,8:1 |
+| Código dentro de legenda (o Streamlit apaga a legenda com opacidade 0,6) | 3,2:1 | cor mais clara só nesse caso, `#B5E0CC` | 5,1:1 |
+
+O azul da EDL (`#3987E5`) continua como cor principal do tema porque também pinta texto sobre o
+fundo escuro (o valor do controle deslizante, 5,0:1). Nenhum azul passa nos dois papéis ao
+mesmo tempo, por isso só o fundo do botão foi escurecido.
+
+Continuam fora do alcance do axe: o mapa (desenhado em WebGL pelo pydeck, sem elementos para
+inspecionar) e a navegação por teclado, que segue os componentes padrão do Streamlit. A
+informação do mapa também está nas tabelas de Onde instalar e Distância e ovos.

@@ -1182,7 +1182,21 @@ PAGINAS = {
 }
 
 
+def _estilo_global() -> None:
+    """Dois ajustes de contraste que o tema sozinho não resolve (WCAG AA pede 4,5:1):
+    - botão principal com fundo #2B6FCB: texto branco a 4,95:1. O tema mantém o azul da
+      EDL (#3987E5), que é o que passa como texto sobre o fundo escuro;
+    - código dentro de legenda: o Streamlit apaga a legenda inteira (opacidade 0,6) e o
+      verde do código caía para 3,2:1. Mais claro, fica em 5,1:1 depois de apagado."""
+    st.markdown(
+        "<style>button[kind^='primary']{background-color:#2B6FCB!important;border-color:#2B6FCB!important}"
+        "button[kind^='primary']:hover{background-color:#245FAF!important;border-color:#245FAF!important}"
+        "[data-testid='stCaptionContainer'] code{color:#B5E0CC!important}"
+        "</style>", unsafe_allow_html=True)
+
+
 def main() -> None:
+    _estilo_global()
     u = usuario_atual()
     if not u:
         tela_login()

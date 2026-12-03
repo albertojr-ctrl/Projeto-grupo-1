@@ -1,0 +1,152 @@
+[
+  {
+    "tela": "Login",
+    "violacoes": [],
+    "aprovadas": 21
+  },
+  {
+    "tela": "Visão geral · gestor",
+    "violacoes": [],
+    "aprovadas": 26
+  },
+  {
+    "tela": "Mapa · gestor",
+    "violacoes": [],
+    "aprovadas": 28
+  },
+  {
+    "tela": "Distância e ovos · gestor",
+    "violacoes": [],
+    "aprovadas": 30
+  },
+  {
+    "tela": "Onde instalar · gestor",
+    "violacoes": [],
+    "aprovadas": 28
+  },
+  {
+    "tela": "Eficácia das EDLs · gestor",
+    "violacoes": [],
+    "aprovadas": 27
+  },
+  {
+    "tela": "Cadastro de EDLs · gestor",
+    "violacoes": [],
+    "aprovadas": 31
+  },
+  {
+    "tela": "Contexto · gestor",
+    "violacoes": [],
+    "aprovadas": 30
+  },
+  {
+    "tela": "Conferir na origem · gestor",
+    "violacoes": [],
+    "aprovadas": 32
+  },
+  {
+    "tela": "Qualidade dos dados · gestor",
+    "violacoes": [],
+    "aprovadas": 33
+  },
+  {
+    "tela": "Assistente IA · gestor",
+    "violacoes": [],
+    "aprovadas": 25
+  },
+  {
+    "tela": "Usuários · gestor",
+    "violacoes": [],
+    "aprovadas": 32
+  },
+  {
+    "tela": "Minha conta · gestor",
+    "violacoes": [],
+    "aprovadas": 25
+  },
+  {
+    "tela": "Visão geral · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 26
+  },
+  {
+    "tela": "Mapa · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 27
+  },
+  {
+    "tela": "Distância e ovos · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 30
+  },
+  {
+    "tela": "Onde instalar · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 28
+  },
+  {
+    "tela": "Eficácia das EDLs · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 27
+  },
+  {
+    "tela": "Cadastro de EDLs · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 31
+  },
+  {
+    "tela": "Contexto · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 30
+  },
+  {
+    "tela": "Conferir na origem · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 32
+  },
+  {
+    "tela": "Qualidade dos dados · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 33
+  },
+  {
+    "tela": "Assistente IA · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 25
+  },
+  {
+    "tela": "Minha conta · gerente do DS VI",
+    "violacoes": [],
+    "aprovadas": 25
+  },
+  {
+    "tela": "Minha área · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 31
+  },
+  {
+    "tela": "Mapa · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 27
+  },
+  {
+    "tela": "Cadastro de EDLs · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 30
+  },
+  {
+    "tela": "Conferir na origem · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 32
+  },
+  {
+    "tela": "Assistente IA · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 25
+  },
+  {
+    "tela": "Minha conta · agente de Boa Viagem",
+    "violacoes": [],
+    "aprovadas": 25
+  }
+]
