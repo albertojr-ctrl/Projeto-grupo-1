@@ -110,5 +110,5 @@ A planilha tem endereço do imóvel onde fica a ovitrampa. Antes de publicar:
 - Teste com usuário real da GEVACZ (roteiro pronto em `docs/validacao/`).
 - Confirmar com a GEVACZ: fator ×100 do IDO, ovitrampa seca, código REC, raio de 500 m,
   significado de "envio ao distrito", datas de instalação que faltam (175 locais).
-- Corrigir no ETL-GEVACZ os três defeitos listados em `integracao/etl-gevacz/README.md`.
-- Atualizar o backlog no Notion com o app, o login e o arquivamento do Power BI.
+- Corrigir no ETL-GEVACZ os defeitos descritos nos itens 28 e 29 de `DECISOES-DE-LIMPEZA.md`.
+- Atualizar o backlog no Notion com o app e o login.

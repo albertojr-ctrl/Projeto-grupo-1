@@ -11,9 +11,7 @@ repositório sempre rode do zero e que nenhum dado da GEVACZ nem senha vá parar
 miravec/
 ├── README.md                 o que é o projeto e onde está cada coisa
 ├── COMO-EXECUTAR.md          passo a passo para rodar (para quem não programa)
-├── CLAUDE.md                 instruções para assistentes de IA que forem editar o repositório
 ├── DECISOES-DE-LIMPEZA.md    cada regra de tratamento: problema, decisão, efeito (itens numerados)
-├── REGISTRO-IA.md            o que foi feito com IA e como foi conferido
 ├── executar_windows.bat      roda o pipeline com dois cliques (Windows)
 ├── abrir_app.bat             abre o app com dois cliques (Windows)
 ├── pipeline/                 o pipeline em Python: python -m pipeline (8 etapas, config.py)
@@ -24,8 +22,6 @@ miravec/
 ├── web/                      modelos HTML da página web e do mapa
 ├── tests/                    pytest (pipeline e app), conferências, testes da página web
 ├── docs/                     arquitetura, pipeline, app, dicionário, acessibilidade, roadmap
-├── integracao/etl-gevacz/    o que o MIRAVEC precisa do ETL (correção e defeitos conhecidos)
-├── bi/                       Power BI (ARQUIVADO em 28/11/2026)
 └── data/                     só data/raw/README.md vai para o git
 ```
 
@@ -56,7 +52,6 @@ E na documentação:
 - regra de tratamento nova ou mudada → item novo em `DECISOES-DE-LIMPEZA.md`;
 - tabela ou coluna nova → `docs/dicionario-de-dados.md` e `CATALOGO` em `pipeline/carga.py`;
 - página ou perfil novo no app → `docs/app.md`;
-- mudança feita com IA → entrada em `REGISTRO-IA.md`;
 - como rodar mudou → `COMO-EXECUTAR.md`.
 
 ## 4. Ramos e commits
