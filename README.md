@@ -122,7 +122,7 @@ pipeline lê o que foi guardado, nunca a API, para o resultado ser reproduzível
 
 1. **Gestor, Visão geral:** "em jun/26 o IDO ficou 21% abaixo de jun/25; 92 pontos quentes
    sem EDL; 288 leituras para conferir na origem".
-2. **Gestor, Mapa:** os pontos quentes sem EDL com contorno preto; troque para o mapa de calor.
+2. **Gestor, Mapa:** os pontos quentes sem EDL com anel claro; mova o alcance da EDL (de 500 para 250 m, a cobertura cai de 84% para 41%), filtre um distrito e troque para o mapa de calor.
 3. **Gestor, Onde instalar:** "Boa Viagem lidera com 23"; baixe a lista.
 4. **Gestor, Contexto:** o IDO semanal ao lado dos casos de dengue e da chuva; "o IDO antecipa
    os casos?" (a tabela de defasagem), com o aviso de que é associação.

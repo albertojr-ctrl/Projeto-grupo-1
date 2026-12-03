@@ -181,6 +181,23 @@ def pontos_do_mapa(u: Usuario) -> pd.DataFrame:
     return recortar(_ler("SELECT * FROM pontos_mapa"), u)
 
 
+def mapa_interativo(u: Usuario) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Ovitrampas e EDLs ativas do recorte, para o mapa com filtros.
+
+    Cada ovitrampa vem com a distancia ate a EDL mais proxima de TODO o Recife (a estacao do
+    bairro vizinho tambem cobre), calculada pelo pipeline. O alcance e escolhido na tela: e
+    ponto quente sem EDL quem esta no 4o quartil do IDO e mais longe que o alcance de qualquer
+    EDL. Com 500 m isso da exatamente a prioridade do pipeline."""
+    ovt = _ler("""SELECT p.id, p.ds, p.bairro, p.lat, p.lon, p.ido, p.classe_ordem, p.classe,
+                         c.dist_edl_m, COALESCE(c.edl_oculta_no_bairro, 0) AS edl_oculta
+                  FROM pontos_mapa p LEFT JOIN cobertura c ON c.id_ovt = p.id
+                  WHERE p.tipo = 'ovitrampa' AND p.lat IS NOT NULL""")
+    edl = _ler("""SELECT p.id, p.ds, p.bairro, p.lat, p.lon, e.nome_pe, COALESCE(e.qt_edl, 1) AS qt_edl
+                  FROM pontos_mapa p LEFT JOIN pontos_edl e ON e.id_edl = p.id
+                  WHERE p.tipo = 'EDL' AND p.lat IS NOT NULL""")
+    return recortar(ovt, u), recortar(edl, u)
+
+
 def grade_calor(u: Usuario) -> pd.DataFrame:
     """Células de 500 m com o IDO das armadilhas de dentro (só as com 3 ou mais armadilhas)."""
     if not tem_tabela("grade_calor"):

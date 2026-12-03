@@ -400,62 +400,178 @@ COR_DIVISA = [125, 134, 127, 170]                                  # divisa dos 
 COR_CONTORNO, COR_PRIORIDADE = [185, 192, 186, 200], [232, 235, 230, 255]
 
 
+COR_EDL, COR_ANEL_EDL = [57, 135, 229, 255], [18, 22, 20, 255]
+COR_ALCANCE, COR_ALCANCE_BORDA = [57, 135, 229, 22], [57, 135, 229, 110]
+COR_DESCONHECIDA = [150, 156, 151, 255]
+ORDEM_DS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+
+
+def _bolinha(fundo: str, borda: str = "rgba(232,235,230,.45)", largura: int = 1, tam: float = .8) -> str:
+    return (f"<span style='display:inline-block;width:{tam}em;height:{tam}em;border-radius:50%;"
+            f"background:{fundo};border:{largura}px solid {borda};vertical-align:-1px'></span>")
+
+
+def _rotulo_secao(texto: str) -> None:
+    st.markdown(f"<div style='font-size:.74rem;letter-spacing:.09em;color:#8D968F;text-transform:uppercase;"
+                f"margin:10px 0 6px'>{texto}</div>", unsafe_allow_html=True)
+
+
+def _cartoes_mapa(itens: list[tuple[str, str, str]]) -> str:
+    """Numero em cima e descricao embaixo, quebrando linha: st.metric corta o rotulo no painel estreito."""
+    celulas = "".join(
+        f"<div><div style=\"font-family:'IBM Plex Mono',monospace;font-size:1.7rem;font-weight:500;"
+        f"line-height:1.15;color:{cor}\">{valor}</div>"
+        f"<div style='font-size:.84rem;color:#B9C0BA;line-height:1.3;margin-top:3px'>{texto}</div></div>"
+        for valor, texto, cor in itens)
+    return f"<div style='display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;margin-bottom:6px'>{celulas}</div>"
+
+
+def _zoom_para(pts: pd.DataFrame, largura_px: int = 760, altura_px: int = 640) -> tuple[float, float, float]:
+    """Centro e zoom que enquadram todos os pontos. O deck.gl usa ladrilhos de 512 px, entao um
+    pixel no zoom z mede 78.271,5 x cos(lat) / 2^z metros (a metade da conta com ladrilho de 256)."""
+    import math
+    lat0, lat1, lon0, lon1 = pts.lat.min(), pts.lat.max(), pts.lon.min(), pts.lon.max()
+    lat_c = (lat0 + lat1) / 2
+    vao_y = max((lat1 - lat0) * 111_320, 300)
+    vao_x = max((lon1 - lon0) * 111_320 * math.cos(math.radians(lat_c)), 300)
+    m_por_px = 1.12 * max(vao_x / largura_px, vao_y / altura_px)
+    zoom = math.log2(78_271.52 * math.cos(math.radians(lat_c)) / m_por_px)
+    return float(lat_c), float((lon0 + lon1) / 2), max(9.5, min(15.5, zoom))
+
+
+def _legenda_mapa(classes: pd.DataFrame, calor: bool) -> str:
+    rgb = lambda c: f"rgb({','.join(map(str, c[:3]))})"
+    linhas = [("<b>IDO da célula</b>&nbsp; " if calor else "<b>IDO</b>&nbsp; ") + " &nbsp;".join(
+                  f"{_bolinha(rgb(CORES_CLASSE[int(o)]))} {r}" for o, r in classes.itertuples(index=False))]
+    if not calor:
+        linhas += [f"{_bolinha('transparent', rgb(COR_PRIORIDADE), 3, .95)} Ponto quente sem EDL no alcance (prioridade)",
+                   f"{_bolinha(rgb(COR_DESCONHECIDA), rgb(COR_DESCONHECIDA), 3, .95)} Ponto quente em bairro com EDL "
+                   "sem coordenada (cobertura desconhecida)",
+                   f"{_bolinha(rgb(CORES_CLASSE[0]))} Ovitrampa sem ovos ou sem leitura válida"]
+    linhas += [f"{_bolinha(rgb(COR_EDL))} Local com EDL (tamanho pela quantidade)",
+               f"{_bolinha('rgba(57,135,229,.12)', 'rgb(57,135,229)', 1, 1.05)} Alcance de cada EDL"]
+    return "<div style='font-size:.86rem;line-height:1.65'>" + "<br>".join(linhas) + "</div>"
+
+
 def pagina_mapa() -> None:
     import pydeck as pdk
     u = st.session_state.usuario
     st.header("Mapa")
     st.caption(f"Recorte: {u.area} · coletas de {dados.janela_do_mapa()}")
-    p = dados.pontos_do_mapa(u).dropna(subset=["lat", "lon"])
-    if p.empty:
+    ovt, edl = dados.mapa_interativo(u)
+    if ovt.empty and edl.empty:
         st.warning("Nenhum ponto no seu recorte.")
         return
-    modo = st.radio("Mostrar", ["armadilhas e EDLs", "mapa de calor (células de 500 m)"], horizontal=True)
+    # rotulos da rampa do IDO, antes dos filtros: "4º quartil (ponto quente): 257 ou mais" -> "≥ 257"
+    classes = ovt.loc[ovt.classe_ordem.between(1, 4), ["classe_ordem", "classe"]].drop_duplicates()
+    classes = classes.sort_values("classe_ordem").assign(
+        r=lambda d: d.classe.str.extract(r":\s*(.*)$")[0]
+                     .str.replace(r"^até (\S+)$", r"< \1", regex=True)
+                     .str.replace(r"^(\S+) ou mais$", r"≥ \1", regex=True)
+                     .str.replace(" a ", "–", regex=False))[["classe_ordem", "r"]]
+
+    painel, area_mapa = st.columns([1, 2.7], gap="large")
+    with painel:
+        # a situacao depende dos ajustes, mas aparece em cima, como no app HTML
+        situacao = st.container()
+        _rotulo_secao("Ajustes")
+        rotulo = u.area
+        if u.perfil == "gestor":
+            presentes = [d for d in ORDEM_DS if d in set(ovt.ds) | set(edl.ds)]
+            escolha = st.selectbox("Distrito sanitário", ["Recife inteiro"] + [f"DS {d}" for d in presentes])
+            if escolha != "Recife inteiro":
+                ds = escolha.removeprefix("DS ")
+                ovt, edl, rotulo = ovt[ovt.ds == ds], edl[edl.ds == ds], escolha
+        calor = st.radio("Mostrar", ["armadilhas e EDLs", "mapa de calor"], horizontal=True) == "mapa de calor"
+        alcance = st.slider("Alcance de uma EDL", 100, 1000, 500, step=50, format="%d m")
+        st.caption("Padrão: 500 m, o meio da distância média entre estações praticada pela GEVACZ "
+                   "(458 a 769 m). A confirmar. Mova para ver como a cobertura muda.")
+        c1, c2, c3 = st.columns([1.25, .9, 1])
+        ver_ovt = c1.checkbox("Ovitrampas", value=True, disabled=calor)
+        ver_edl = c2.checkbox("EDLs", value=True)
+        ver_alcance = c3.checkbox("Alcance", value=True)
+        so_quentes = st.checkbox("Só pontos quentes", value=False, disabled=calor)
+
+    fora = ovt.dist_edl_m > alcance
+    quente = ovt.classe_ordem == 4
+    ovt = ovt.assign(prioridade=quente & fora & (ovt.edl_oculta == 0),
+                     desconhecida=quente & fora & (ovt.edl_oculta == 1))
+    with situacao:
+        _rotulo_secao(f"Situação · {rotulo}")
+        tinta = "#E8EBE6"
+        st.markdown(_cartoes_mapa([
+            (f"{num(100 * (ovt.dist_edl_m <= alcance).mean())}%" if len(ovt) else "—",
+             f"das ovitrampas a até {alcance} m de uma EDL", tinta),
+            (num(int(ovt.prioridade.sum())), "pontos quentes sem EDL por perto", "#EC9562"),
+            (num(len(ovt)), "ovitrampas no mapa", tinta),
+            (num(len(edl)), "locais com EDL ativa", tinta)]), unsafe_allow_html=True)
+
     camadas = []
-    if modo.startswith("mapa de calor"):
-        g = dados.grade_calor(u)
-        if g.empty:
-            st.info("O mapa de calor aparece depois da próxima execução do pipeline.")
-            return
-        q = g.ido.quantile([0.25, 0.5, 0.75]).tolist()
-        g["cor"] = [CORES_CLASSE[1 + sum(v >= x for x in q)] + [190] for v in g.ido]
-        g["poligono"] = [[[a, b], [c, b], [c, d], [a, d]] for a, b, c, d in
-                         zip(g.lon_min, g.lat_min, g.lon_max, g.lat_max)]
-        camadas.append(pdk.Layer("PolygonLayer", g, get_polygon="poligono", get_fill_color="cor",
-                                 get_line_color=[75, 84, 78, 160], line_width_min_pixels=1, pickable=True))
-        dica = "IDO {ido} · {armadilhas} armadilhas · {quentes} pontos quentes, {prioridade} sem EDL"
-        st.caption("Cada célula tem 500 m de lado e pelo menos 3 armadilhas; a cor é o quartil do IDO "
-                   "entre as células. Célula com uma armadilha só não aparece: não descreve uma área.")
-    else:
-        p["cor"] = [CORES_CLASSE[int(c)] + [230] for c in p.classe_ordem]
-        p["raio"] = [55 if t == "EDL" else 40 for t in p.tipo]
-        # toda ovitrampa tem contorno: o ponto quente escuro some no fundo escuro sem ele
-        # (docs/acessibilidade.md, secao 3)
-        p["ido_txt"] = [f"IDO {v:.0f}" if pd.notna(v) else "" for v in p.ido]
-        camadas.append(pdk.Layer("ScatterplotLayer", p, get_position=["lon", "lat"], get_fill_color="cor",
-                                 get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color=COR_CONTORNO,
-                                 line_width_min_pixels=1, pickable=True))
-        # a prioridade ganha um anel claro e mais grosso por cima (espessura por ponto quebra o mapa)
-        prio = p[p.prioridade == "sim"]
-        if len(prio):
-            camadas.append(pdk.Layer("ScatterplotLayer", prio, get_position=["lon", "lat"], get_radius="raio",
-                                     radius_min_pixels=3, stroked=True, filled=False,
-                                     get_line_color=COR_PRIORIDADE, line_width_min_pixels=2.5))
-        dica = "{tipo} {id} · {bairro} · {classe} {ido_txt}"
-        legenda = sorted(p[["classe_ordem", "classe"]].drop_duplicates().itertuples(index=False))
-        st.markdown(" ".join(
-            f"<span style='display:inline-block;width:.8em;height:.8em;border-radius:50%;"
-            f"background:rgb({','.join(map(str, CORES_CLASSE[int(o)]))});border:1px solid rgba(232,235,230,.45)'></span> {c}&nbsp;&nbsp;"
-            for o, c in legenda), unsafe_allow_html=True)
-        st.caption("Contorno claro e mais grosso: ponto quente sem EDL a até 500 m (prioridade).")
     contorno = dados.contorno_bairros()
     if contorno:
         # sem preenchimento: o mapa de fundo (ruas) aparece por baixo; a divisa orienta mesmo sem ele
-        camadas.insert(0, pdk.Layer("GeoJsonLayer", contorno, stroked=True, filled=False,
-                                    get_line_color=COR_DIVISA, line_width_min_pixels=1))
-    vista = pdk.ViewState(latitude=float(p.lat.mean()), longitude=float(p.lon.mean()),
-                          zoom=12 if u.perfil == "gestor" else 13)
-    st.pydeck_chart(pdk.Deck(layers=camadas, initial_view_state=vista, tooltip={"text": dica},
-                             map_style=None), use_container_width=True)
+        camadas.append(pdk.Layer("GeoJsonLayer", contorno, stroked=True, filled=False,
+                                 get_line_color=COR_DIVISA, line_width_min_pixels=1))
+    if calor:
+        g = dados.grade_calor(u)
+        if rotulo != u.area and "ds" in g:
+            g = g[g.ds == rotulo.removeprefix("DS ")]
+        if len(g):
+            q = g.ido.quantile([0.25, 0.5, 0.75]).tolist()
+            # as celulas tem quartis proprios: a legenda passa a mostrar esses cortes
+            classes = pd.DataFrame({"classe_ordem": [1, 2, 3, 4],
+                                    "r": [f"< {q[0]:.0f}", f"{q[0]:.0f}–{q[1]:.0f}", f"{q[1]:.0f}–{q[2]:.0f}",
+                                          f"≥ {q[2]:.0f}"]})
+            g = g.assign(cor=[CORES_CLASSE[1 + sum(v >= x for x in q)] + [190] for v in g.ido],
+                         poligono=[[[a, b], [c, b], [c, d], [a, d]] for a, b, c, d in
+                                   zip(g.lon_min, g.lat_min, g.lon_max, g.lat_max)],
+                         dica=[f"IDO {r.ido:.0f} · {r.armadilhas} armadilhas · {r.quentes} pontos quentes, "
+                               f"{r.prioridade} sem EDL" for r in g.itertuples()])
+            camadas.append(pdk.Layer("PolygonLayer", g, get_polygon="poligono", get_fill_color="cor",
+                                     get_line_color=[75, 84, 78, 160], line_width_min_pixels=1, pickable=True))
+    if ver_alcance and len(edl):
+        camadas.append(pdk.Layer("ScatterplotLayer", edl, get_position=["lon", "lat"], get_radius=alcance,
+                                 filled=True, get_fill_color=COR_ALCANCE, stroked=True,
+                                 get_line_color=COR_ALCANCE_BORDA, line_width_min_pixels=1))
+    if not calor and ver_ovt and len(ovt):
+        v = ovt[quente] if so_quentes else ovt
+        v = v.assign(
+            cor=[CORES_CLASSE[int(c)] + [235] for c in v.classe_ordem],
+            dica=[f"Ovitrampa {r.id} · {str(r.bairro).title()} (DS {r.ds}) · {r.classe}"
+                  + (f" · IDO {r.ido:.0f}" if pd.notna(r.ido) else "")
+                  + (f" · EDL mais próxima a {num(r.dist_edl_m)} m" if pd.notna(r.dist_edl_m) else "")
+                  + (" · PRIORIDADE" if r.prioridade else "")
+                  + (" · cobertura desconhecida" if r.desconhecida else "") for r in v.itertuples()])
+        # toda ovitrampa tem contorno: o ponto quente escuro some no fundo escuro sem ele
+        camadas.append(pdk.Layer("ScatterplotLayer", v, get_position=["lon", "lat"], get_fill_color="cor",
+                                 get_radius=40, radius_min_pixels=3, stroked=True, get_line_color=COR_CONTORNO,
+                                 line_width_min_pixels=1, pickable=True))
+        # aneis em camadas proprias: espessura por ponto faz o mapa nao renderizar
+        for marca, cor in (("desconhecida", COR_DESCONHECIDA), ("prioridade", COR_PRIORIDADE)):
+            a = v[v[marca]]
+            if len(a):
+                camadas.append(pdk.Layer("ScatterplotLayer", a, get_position=["lon", "lat"], get_radius=40,
+                                         radius_min_pixels=3, stroked=True, filled=False,
+                                         get_line_color=cor, line_width_min_pixels=2.5))
+    if ver_edl and len(edl):
+        e = edl.assign(raio=[25 + 12 * float(q) ** 0.5 for q in edl.qt_edl],
+                       dica=[f"EDL {r.id} · {r.nome_pe if pd.notna(r.nome_pe) else 'sem nome'} · {str(r.bairro).title()} (DS {r.ds}) · "
+                             f"{int(r.qt_edl)} estaç{'ão' if int(r.qt_edl) == 1 else 'ões'}" for r in edl.itertuples()])
+        camadas.append(pdk.Layer("ScatterplotLayer", e, get_position=["lon", "lat"], get_fill_color=COR_EDL,
+                                 get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color=COR_ANEL_EDL,
+                                 line_width_min_pixels=1, pickable=True))
+
+    lat_c, lon_c, zoom = _zoom_para(pd.concat([ovt[["lat", "lon"]], edl[["lat", "lon"]]]))
+    vista = pdk.ViewState(latitude=lat_c, longitude=lon_c, zoom=zoom)
+    with area_mapa:
+        st.pydeck_chart(pdk.Deck(layers=camadas, initial_view_state=vista, tooltip={"text": "{dica}"},
+                                 map_style=None), use_container_width=True, height=680)
+        if calor:
+            st.caption("Cada célula tem 500 m de lado e pelo menos 3 armadilhas; a cor é o quartil do IDO "
+                       "entre as células. Célula com uma armadilha só não aparece: não descreve uma área.")
+    with painel:
+        _rotulo_secao("Legenda")
+        st.markdown(_legenda_mapa(classes, calor), unsafe_allow_html=True)
 
 
 def pagina_contexto() -> None:
