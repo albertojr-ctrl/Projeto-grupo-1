@@ -81,7 +81,7 @@ As 8 etapas são 8 arquivos em `pipeline/`; todas as regras numéricas estão em
 | **InfoDengue** (Fiocruz/FGV) | Casos de dengue, chikungunya e zika por semana no Recife |
 | **Open-Meteo** (CC BY 4.0) | Chuva e temperatura diárias, histórico e previsão de 16 dias |
 | **IBGE, Censo 2022** | População por bairro: armadilhas e EDLs por 10 mil habitantes |
-| **INMET, estação A301** | Chuva medida no Recife, para conferir o Open-Meteo |
+| **INMET, estação A301** | Chuva medida no Recife, para conferir o Open-Meteo. A API pede `INMET_TOKEN`; sem ele a fonte fica de fora e não é citada no app |
 
 `python -m pipeline.extracao.externas` baixa e guarda a resposta **bruta** com SHA-256; o
 pipeline lê o que foi guardado, nunca a API, para o resultado ser reproduzível.

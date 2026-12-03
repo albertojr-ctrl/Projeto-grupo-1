@@ -466,8 +466,16 @@ def pagina_contexto() -> None:
     c = st.columns(3)
     if "casos_dengue" in s and s.casos_dengue.notna().any():
         ult = s[s.casos_dengue.notna()].iloc[-1]
-        c[0].metric(f"Casos de dengue, semana de {ult.semana:%d/%m}", num(ult.casos_dengue),
-                    help="Casos notificados no Recife (InfoDengue). As últimas semanas ainda recebem notificações.")
+        # a ultima semana quase sempre aparece com poucos casos notificados, porque a
+        # notificacao chega com atraso; o InfoDengue estima o total (nowcasting)
+        if "casos_est_dengue" in s and pd.notna(ult.get("casos_est_dengue")):
+            c[0].metric(f"Casos de dengue estimados, semana de {ult.semana:%d/%m}", num(ult.casos_est_dengue),
+                        help=f"Estimativa do InfoDengue para o Recife. Até o download, {num(ult.casos_dengue)} "
+                             "casos tinham sido notificados nessa semana: as notificações chegam com atraso, "
+                             "e o InfoDengue estima o total que ainda vai aparecer.")
+        else:
+            c[0].metric(f"Casos de dengue, semana de {ult.semana:%d/%m}", num(ult.casos_dengue),
+                        help="Casos notificados no Recife (InfoDengue). As últimas semanas ainda recebem notificações.")
     if len(prev):
         c[1].metric("Chuva prevista, próximos 7 dias", f"{num(prev.chuva_mm.head(7).sum(), 0)} mm",
                     help="Previsão do Open-Meteo para o centro do Recife.")

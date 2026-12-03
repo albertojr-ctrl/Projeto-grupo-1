@@ -233,7 +233,9 @@ def previsao_chuva() -> pd.DataFrame:
 
 
 def fontes_externas() -> pd.DataFrame:
-    return _ler("SELECT fonte, arquivo, baixado_em, licenca FROM fontes_externas") if tem_tabela("fontes_externas") \
+    # arquivo vazio (o INMET sem token devolve 0 bytes) nao contribuiu com nada e nao e citado como fonte
+    return _ler("SELECT fonte, arquivo, baixado_em, licenca FROM fontes_externas WHERE bytes > 0") \
+        if tem_tabela("fontes_externas") \
         else pd.DataFrame()
 
 
