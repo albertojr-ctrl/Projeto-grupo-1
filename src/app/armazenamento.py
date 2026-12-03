@@ -60,7 +60,7 @@ def ler_env_local() -> None:
     chaves = (
         "DATABASE_URL",
         "DATABASE_URL_UNPOOLED",
-        "NEON",
+        "NEON_LEITURA",
         "DEEPSEEK_API_KEY",
         "DEEPSEEK",
         "DEEPSEEK_BASE_URL",

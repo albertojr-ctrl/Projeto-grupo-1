@@ -31,7 +31,8 @@ mcp = FastMCP("MIRAVEC - Servidor Neon + DeepSeek")
 
 def _obter_banco():
     fonte = os.getenv("MIRAVEC_MCP_FONTE", "").strip().lower()
-    url_neon = os.getenv("NEON") or os.getenv("DATABASE_URL") or os.getenv("DATABASE_URL_UNPOOLED")
+    # Só o papel de leitura: a URL do DATABASE_URL escreve no banco (docs/mcp-agente.md)
+    url_neon = os.getenv("NEON_LEITURA")
     limite = int(os.getenv("MIRAVEC_MCP_LIMITE", "50"))
     if fonte != "sqlite" and url_neon:
         return BancoComLimite(url_neon, limite=limite)

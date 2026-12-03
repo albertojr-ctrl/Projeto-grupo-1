@@ -10,22 +10,24 @@ repositório sempre rode do zero e que nenhum dado da GEVACZ nem senha vá parar
 ```
 miravec/
 ├── README.md                 o que é o projeto e onde está cada coisa
-├── COMO-EXECUTAR.md          passo a passo para rodar (para quem não programa)
-├── CLAUDE.md                 instruções para assistentes de IA que forem editar o repositório
-├── DECISOES-DE-LIMPEZA.md    cada regra de tratamento: problema, decisão, efeito (itens numerados)
-├── REGISTRO-IA.md            o que foi feito com IA e como foi conferido
-├── executar_windows.bat      roda o pipeline com dois cliques (Windows)
-├── abrir_app.bat             abre o app com dois cliques (Windows)
-├── pipeline/                 o pipeline em Python: python -m pipeline (8 etapas, config.py)
-│   └── extracao/             planilhas, Neon (e carregador de cadastros), APIs externas
-├── app/                      app com login (Streamlit)
+├── main.py                   ponto de entrada do pipeline (python main.py) e do ETL (--etl)
+├── streamlit_app.py          ponto de entrada do app (streamlit run streamlit_app.py)
+├── requirements.txt          pacotes de Python
+├── Dockerfile                ambiente reprodutível (Python 3.12 + Java para o PySpark)
+├── docker-compose.yml        pipeline e app pelo Docker
+├── .env.example              modelo do .env.local (que nunca vai para o git)
+├── src/
+│   ├── etl/                  camada 1: CSV e Open-Meteo → MongoDB (bronze) → PySpark → Neon
+│   ├── pipeline/             camada 2: as 8 etapas, regras em config.py
+│   │   └── extracao/         planilhas, Neon (e carregador de cadastros), APIs externas
+│   ├── app/                  camada 3: app com login (Streamlit)
+│   └── mcp_server/           camada 4: servidor MCP e Assistente IA
+├── scripts/                  executar_windows.bat e abrir_app.bat (dois cliques no Windows)
 ├── reports/                  relatório Quarto (.qmd e .html), o único código em R
 ├── notebooks/                notebook em Python
 ├── web/                      modelos HTML da página web e do mapa
-├── tests/                    pytest (pipeline e app), conferências, testes da página web
-├── docs/                     arquitetura, pipeline, app, dicionário, acessibilidade, roadmap
-├── integracao/etl-gevacz/    o que o MIRAVEC precisa do ETL (correção e defeitos conhecidos)
-├── bi/                       Power BI (ARQUIVADO em 28/11/2026)
+├── tests/                    pytest (pipeline, app e MCP), conferências, testes da página web
+├── docs/                     COMO-EXECUTAR, DECISOES-DE-LIMPEZA, arquitetura, pipeline, app, roadmap
 └── data/                     só data/raw/README.md vai para o git
 ```
 
@@ -56,7 +58,6 @@ E na documentação:
 - regra de tratamento nova ou mudada → item novo em `DECISOES-DE-LIMPEZA.md`;
 - tabela ou coluna nova → `docs/dicionario-de-dados.md` e `CATALOGO` em `pipeline/carga.py`;
 - página ou perfil novo no app → `docs/app.md`;
-- mudança feita com IA → entrada em `REGISTRO-IA.md`;
 - como rodar mudou → `COMO-EXECUTAR.md`.
 
 ## 4. Ramos e commits

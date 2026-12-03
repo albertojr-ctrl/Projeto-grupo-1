@@ -5,19 +5,16 @@ Por onde começar, conforme o que você quer.
 | Quero... | Leia |
 |---|---|
 | Entender o projeto em 5 minutos | `../README.md` |
-| Rodar o projeto | `../COMO-EXECUTAR.md` |
+| Rodar o projeto | `COMO-EXECUTAR.md` |
 | Ver como as peças se ligam (ETL, Neon, pipeline, app) | `arquitetura.md` |
 | Entender cada etapa do pipeline, cada regra e as fontes externas | `pipeline.md` |
 | Entender o app com login, os perfis e a segurança | `app.md` |
 | Saber o que significa cada coluna e cada tabela | `dicionario-de-dados.md` |
-| Saber por que um dado foi tratado de tal jeito | `../DECISOES-DE-LIMPEZA.md` |
-| Saber o que foi feito com IA e como foi conferido | `../REGISTRO-IA.md` |
+| Saber por que um dado foi tratado de tal jeito | `DECISOES-DE-LIMPEZA.md` |
 | Mudar o código sem quebrar nada; o que não vai para o git | `repositorio.md` |
 | Saber o que vem depois (publicar, login por e-mail, chuva por bairro, LGPD) | `roadmap.md` |
 | Ver a acessibilidade medida (contraste, daltonismo, auditoria) | `acessibilidade.md` |
 | Aplicar o teste com usuário da GEVACZ | `validacao/roteiro-teste-gevacz.md` |
-| Conectar ao ETL-GEVACZ | `../integracao/etl-gevacz/README.md` |
-| Assistente de IA editando o repositório | `../CLAUDE.md` |
 
 ## Glossário
 

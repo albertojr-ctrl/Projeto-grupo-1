@@ -74,7 +74,6 @@ flowchart LR
 | **Relatório** | R, Quarto | `reports/relatorio-eda.qmd` | A análise exploratória escrita, com 7 gráficos; lê os CSV do pipeline (único código em R) |
 | **Notebook** | Python | `notebooks/` | Visualização exploratória da série |
 | **Página web** | HTML, Vega-Lite | `web/app_template.html` | Página estática com o mapa; gerada pelo pipeline |
-| **Power BI** | DAX, TMDL | `bi/` | **Arquivado em 28/11/2026.** Não é mais entrega; fica só como histórico |
 
 ## 3. Camadas do dado
 
@@ -99,7 +98,7 @@ A lista completa, com grão e descrição, sai a cada execução em
 - Com o Neon escolhido, qualquer falha **para** o pipeline; ele nunca troca de fonte sozinho.
 
 As duas fontes dão o mesmo resultado (conferido arquivo a arquivo; as únicas diferenças são
-duas leituras que o ETL grava errado, listadas em `integracao/etl-gevacz/README.md`).
+duas leituras que o ETL grava errado).
 
 ## 5. Garantias que o projeto dá
 
@@ -132,6 +131,5 @@ Todas registradas, com o porquê, em `DECISOES-DE-LIMPEZA.md` (itens numerados).
 | Ordem das datas do processo; pendências devolvidas à origem | 35, 36 |
 | Camadas e catálogo | 38 |
 | App com login e perfis; recorte aplicado no servidor | 39 |
-| Power BI arquivado; o app passa a ser o produto | 40 |
 | Pipeline em Python, R só no relatório | 41 |
 | Fontes externas lidas do bruto guardado; mapa de calor em grade de 500 m | 42, 43 |

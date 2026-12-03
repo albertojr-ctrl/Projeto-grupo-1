@@ -148,7 +148,7 @@ As duas bases **não têm chave em comum**: a junção é espacial e temporal.
 | Tabela | Onde | Grão | Colunas | Quem grava |
 |---|---|---|---|---|
 | `monitoramento` | Neon | célula de ciclo da planilha | arquivo, aba, linha, ano, ciclo, distrito, bairro, id_ovt, numero_ovos, observacao, data_campo, data_leitura, data_digitacao, data_envio_ds | ETL-GEVACZ |
-| `cadastro` | Neon | armadilha | id_ovt, latitude, longitude (e latitude_texto, longitude_texto com a correção de `integracao/`) | ETL-GEVACZ |
+| `cadastro` | Neon | armadilha | id_ovt, latitude, longitude (e latitude_texto, longitude_texto, com a correção do item 29 de `DECISOES-DE-LIMPEZA.md`) | ETL-GEVACZ |
 | `miravec_planilha_edl` | Neon | célula preenchida | aba, linha, coluna, valor (texto, como na planilha) | `python -m pipeline.extracao.neon carregar` |
 | `miravec_planilha_edl_abas` | Neon | aba | aba, n_linhas, n_colunas, arquivo | `python -m pipeline.extracao.neon carregar` |
 | `miravec_shapefiles` | Neon | feição | grupo (edl, bairros), arquivo, ordem, atributos (JSON), wkt, crs | `python -m pipeline.extracao.neon carregar` |
