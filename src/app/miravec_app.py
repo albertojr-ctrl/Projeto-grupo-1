@@ -29,6 +29,7 @@ if str(_DIR_SRC) not in sys.path:
 
 import auth  # noqa: E402
 import dados  # noqa: E402
+import preparo  # noqa: E402
 from armazenamento import Armazenamento, agora, ler_env_local  # noqa: E402
 from mcp_server.assistente import MODELO_PADRAO, AssistenteDeepSeek  # noqa: E402
 from mcp_server.banco import BancoComLimite, BancoRecortadoSQLite  # noqa: E402
@@ -816,7 +817,49 @@ PAGINAS = {
 }
 
 
+@st.cache_resource(show_spinner=False)
+def _preparo() -> preparo.Preparo:
+    return preparo.Preparo()
+
+
+def preparo_dos_dados() -> preparo.Preparo | None:
+    """Sem o banco do pipeline e com o Neon configurado (o app publicado), gera os dados do Neon.
+
+    Começa na primeira visita, antes do login, para o pipeline rodar enquanto a pessoa entra.
+    O cache_resource garante uma execução só, mesmo com várias pessoas abrindo o app ao mesmo tempo.
+    """
+    if dados.BANCO_PIPELINE.exists():
+        return None
+    ler_env_local()
+    return _preparo() if preparo.tem_neon() else None
+
+
+@st.fragment(run_every=3)
+def _acompanhar_preparo(p: preparo.Preparo) -> None:
+    if not p.rodando:
+        st.rerun()
+    st.info(f"Preparando os dados a partir do Neon ({p.etapa}, {p.minutos}). Isso só acontece quando o "
+            "app reinicia e leva alguns minutos. As páginas de dados aparecem sozinhas quando terminar.")
+
+
+def aviso_preparo(u: auth.Usuario, p: preparo.Preparo) -> None:
+    if p.rodando:
+        _acompanhar_preparo(p)
+        return
+    if p.ok and dados.BANCO_PIPELINE.exists():
+        st.rerun()
+    st.error("Não foi possível gerar os dados a partir do Neon. As páginas de dados ficam vazias até "
+             "isso ser resolvido." + ("" if u.perfil == "gestor" else " Avise o gestor da GEVACZ."))
+    if u.perfil == "gestor":
+        with st.expander("Fim da saída do pipeline"):
+            st.code("\n".join(p.saida) or "(sem saída)", language="text")
+        if st.button("Tentar de novo"):
+            _preparo.clear()
+            st.rerun()
+
+
 def main() -> None:
+    p = preparo_dos_dados()
     u = usuario_atual()
     if not u:
         tela_login()
@@ -835,13 +878,20 @@ def main() -> None:
         except dados.SemDados:
             pass
         st.caption(f"Usuários em: {banco().onde}")
+    if p is not None:
+        aviso_preparo(u, p)
     # so as paginas do perfil entram no menu; as outras nem existem para ele
     paginas = [st.Page(PAGINAS[k][0], title=PAGINAS[k][1], icon=PAGINAS[k][2], url_path=k)
                for k in auth.PAGINAS_POR_PERFIL[u.perfil]]
     try:
         st.navigation(paginas).run()
     except dados.SemDados as e:
-        st.error(str(e))
+        if p is None:
+            st.error(str(e))
+        elif p.rodando:
+            st.caption("Esta página aparece quando os dados terminarem de ser preparados.")
+        else:
+            st.caption("Esta página precisa dos dados do pipeline.")
 
 
 main()

@@ -21,11 +21,13 @@ No Windows, `scripts/abrir_app.bat` faz os três passos.
 | `src/app/miravec_app.py` | Telas: login, troca de senha, menu por perfil e as páginas |
 | `src/app/auth.py` | Senhas, login, bloqueio, perfis e quais páginas cada perfil vê |
 | `src/app/dados.py` | Lê o resultado do pipeline e aplica o recorte do perfil |
+| `src/app/preparo.py` | Sem o resultado do pipeline e com o Neon configurado, roda o pipeline do Neon em segundo plano |
 | `src/app/armazenamento.py` | Banco do app: Neon (com `.env.local`) ou SQLite local |
 | `src/app/criar_usuarios.py` | Cria o primeiro gestor ou as contas de demonstração |
 | `streamlit_app.py` | Ponto de entrada (`streamlit run streamlit_app.py`) |
 | `.streamlit/config.toml` | Tema (paleta do projeto) e barra de ferramentas mínima |
 | `tests/app/test_auth.py` | Hash, login, bloqueio, troca de senha, perfis e recorte (inclusive do mapa, do contexto e da auditoria da página Qualidade) |
+| `tests/app/test_preparo.py` | Pipeline em segundo plano: etapa, falha e o comando real com um banco que recusa a conexão |
 
 ## 2. Perfis
 
@@ -58,6 +60,14 @@ perfil não existe para aquela sessão. A página de usuários ainda confere o p
 O app **não recalcula índice nenhum**: tudo vem de `data/processed/miravec.sqlite`, gravado
 pelo pipeline (`python main.py`); no máximo soma o que já vem pronto (o IDO do mês, o da semana
 e o de cada ciclo no recorte do usuário). Se o pipeline não rodou, a página avisa.
+
+**App publicado:** o `miravec.sqlite` não vai para o GitHub, então o servidor começa sem ele.
+Com `DATABASE_URL` configurado, a primeira visita dispara `python main.py --fonte neon` em
+outro processo (`preparo.py`), uma vez só, mesmo com várias pessoas entrando juntas. Enquanto
+roda, o topo da página mostra a etapa e as páginas de dados esperam; Usuários e Minha conta
+funcionam. Se o pipeline falhar (Neon fora do ar, uma verificação que não passou), o gestor vê
+o fim da saída e um botão **Tentar de novo**. O passo a passo da publicação está em
+`docs/COMO-EXECUTAR.md`, Parte 4.
 
 O mapa usa `pydeck` (vem com o Streamlit). O fundo de ruas é o do Carto e precisa de
 internet; sem ele, o contorno dos bairros continua orientando.
@@ -129,8 +139,8 @@ defina o recorte em `dados.recortar`.
 
 ## 8. Onde os usuários ficam
 
-- Com `DATABASE_URL` (do `.env.local`): no Neon. Vale para qualquer computador e para o app
-  hospedado.
+- Com `DATABASE_URL` (do `.env.local` ou, no app publicado, dos Secrets do Streamlit): no
+  Neon. Vale para qualquer computador e para o app hospedado.
 - Sem: `data/app/miravec_app.sqlite`. Fora do git e dos zips.
 
 A barra lateral do app mostra qual dos dois está em uso.

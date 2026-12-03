@@ -192,6 +192,34 @@ Contas de demonstração criadas pelo `--demo`:
 
 **Onde ficam os usuários:** com `.env.local`, no **Neon**; sem ele, em `data/app/miravec_app.sqlite`.
 
+### Publicar no Streamlit Community Cloud
+
+Publicado, o app roda num servidor: quem acessa usa pelo navegador, e as chaves ficam só no
+servidor, nunca no navegador nem no GitHub.
+
+1. O Neon precisa ter tudo o que o pipeline lê: as leituras do ETL (Parte 3A), o cadastro de
+   EDL e os shapefiles (3B, passo 2) e, se quiser a página Contexto, as fontes externas (3B,
+   passo 3). Confira com `PYTHONPATH=src python -m pipeline.extracao.neon testar`.
+2. Em share.streamlit.io, **Create app**: repositório do grupo, branch `main`, arquivo
+   `streamlit_app.py`. Em **Advanced settings**, Python 3.12 e, em **Secrets**:
+   ```toml
+   DATABASE_URL = "postgresql://..."        # usuários, conferências e os dados do pipeline
+   DEEPSEEK_API_KEY = "sk-..."              # Assistente IA; use uma chave só para o app publicado
+   ```
+   O Streamlit põe esses valores nas variáveis de ambiente, que é de onde o app lê. Nunca
+   grave a chave no repositório (`.streamlit/secrets.toml` está no `.gitignore`).
+3. Na primeira visita, o app não tem `data/processed/miravec.sqlite` (ele não vai para o
+   GitHub) e roda `python main.py --fonte neon` em segundo plano, enquanto a pessoa entra. Leva
+   alguns minutos e mostra a etapa na tela. Se falhar, o gestor vê o fim da saída do pipeline
+   e um botão para tentar de novo.
+4. Crie as contas pelo computador com o mesmo `DATABASE_URL` no `.env.local`
+   (`python src/app/criar_usuarios.py --gestor email "Nome"`) e, depois, pela página
+   **Usuários** do app.
+
+Quando o app reinicia (a cada envio para a `main`, por exemplo) ou volta de um período sem uso,
+o servidor pode começar sem os dados gerados; aí o app gera de novo. Para o app publicado ler
+dados novos do Neon: **⋮ → Reboot app**.
+
 ---
 
 ## Parte 5. Servidor MCP (FastMCP + DeepSeek)
