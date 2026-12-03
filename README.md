@@ -263,6 +263,6 @@ de lacuna levaria a recomendar uma EDL onde já existe uma (itens 9 e 17 de
 - [docs/README.md](docs/README.md): mapa da documentação e glossário
 - [docs/mcp-agente.md](docs/mcp-agente.md): servidor MCP e Assistente IA no dashboard
 - [docs/roteiro-slides-sr2.md](docs/roteiro-slides-sr2.md): roteiro técnico para apresentação da SR2 (Engenharia de Dados)
-- [docs/DECISOES-DE-LIMPEZA.md](docs/DECISOES-DE-LIMPEZA.md): cada tratamento e por quê (45 itens)
+- [docs/DECISOES-DE-LIMPEZA.md](docs/DECISOES-DE-LIMPEZA.md): cada tratamento e por quê (itens numerados)
 - [docs/COMO-EXECUTAR.md](docs/COMO-EXECUTAR.md): passo a passo completo de execução
 - `docs/dicionario-de-dados.md`, `docs/acessibilidade.md`, `docs/validacao/roteiro-teste-gevacz.md`

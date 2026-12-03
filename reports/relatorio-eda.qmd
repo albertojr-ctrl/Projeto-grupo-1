@@ -457,7 +457,7 @@ recebida; quando chegar, entra como quarta conferência.
 
 **Uso.** O Claude (Anthropic) escreveu a maior parte do código do pipeline, a versão em
 Python, este relatório e os gráficos, a partir das decisões do grupo, da problemática da
-SR1 e dos documentos da GEVACZ. O registro datado está em `REGISTRO-IA.md`.
+SR1 e dos documentos da GEVACZ.
 
 **Como verificamos.**
 
@@ -472,7 +472,7 @@ SR1 e dos documentos da GEVACZ. O registro datado está em `REGISTRO-IA.md`.
 
 **O que a verificação já pegou:** leituras de dois bairros que o leitor pulava, contagens de
 ovos que eram datas do Excel, uma regra de contagem diferente entre R e Python e coordenadas
-perdidas no ETL. A lista completa está em `REGISTRO-IA.md` e em `DECISOES-DE-LIMPEZA.md`.
+perdidas no ETL. A lista completa está em `DECISOES-DE-LIMPEZA.md`.
 
 **O que ainda não foi verificado:** a leitura deste relatório por alguém da GEVACZ.
 

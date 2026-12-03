@@ -690,7 +690,7 @@ converte com `ler_coordenada()`.
 **Efeito:** 2.402 → 2.658 armadilhas com coordenada, igual às planilhas.
 Verificado num Postgres com o mesmo esquema do ETL.
 
-**Onde:** `integracao/etl-gevacz/` (o `transform.py` corrigido e o patch).
+**Onde:** `src/etl/transform.py`.
 
 
 ---
@@ -741,31 +741,6 @@ da conferência estavam errados e foram corrigidos:
 
 **Contraste do mapa:** as faixas claras do IDO não têm 3:1 contra o bairro; toda ovitrampa
 ganhou contorno de alto contraste (`docs/acessibilidade.md`, seção 3).
-
-## 32. Dashboard do Power BI escrito como projeto PBIP
-
-**O que mudou:** o dashboard deixou de ser um passo a passo para alguém montar e virou um
-projeto do Power BI em texto, `bi/MIRAVEC.pbip`, gerado por `bi/gerar_pbip.py`. O modelo fica
-em TMDL (`bi/MIRAVEC.SemanticModel/`) e o relatório em PBIR (`bi/MIRAVEC.Report/`).
-
-**Decisões:**
-
-| Decisão | Por quê |
-|---|---|
-| CSV por um parâmetro `PastaDados`, não o banco | O Power Query não lê SQLite sem driver ODBC; o CSV é a saída do pipeline e o caminho troca num lugar só |
-| "IDO ano anterior" corta as datas depois da última coleta | A versão anterior comparava 2026 até julho com 2025 inteiro (IDO 201 contra 237, −15%); com o corte, a comparação é jan–15/jul contra jan–15/jul (201 contra 260, −23%). Em junho de 2026 nada muda (220 contra 279) |
-| Dispersão longitude × latitude no lugar do visual de mapa | O mapa do Power BI depende do Bing ou do Azure Maps, desligados em muitas contas e sem internet |
-| Página de cobertura filtrada nos últimos 90 dias e sem as 10 coordenadas fora do Recife | É a janela e a exclusão do mapa do app (`R/05_mapa.R`); assim os números batem: corte do ponto quente 257,4, 92 pontos quentes sem EDL, Boa Viagem à frente com 23 |
-| Variação em azul (queda) e laranja (alta) por duas medidas separadas | O IBCS usa verde e vermelho, que daltônicos não distinguem; duas medidas dão cor fixa a cada lado sem formatação condicional |
-| O seletor de mês da página 1 muda só os cartões | A série mostra todos os meses de propósito; filtrá-la pelo mês apagaria a comparação entre anos |
-| Todas as visualizações do projeto ganham uma página no Power BI | O pedido é seguir o backlog; cada página traz o título-conclusão e a ficha (tarefa, marca e canal, interação) do gráfico de origem. Boxplot vira caixa em colunas empilhadas; o intervalo de confiança do gráfico 3 fica no relatório |
-| Pontos do mapa calculados no pipeline (`pontos_mapa`) | A faixa do IDO em quartis e a prioridade vêm do mesmo código do app (`R/05_mapa.R`), sem refazer em DAX |
-| O Power BI é o dashboard oficial; a página web fica como a camada web do backlog | Decisão do grupo (20/11/2026). O épico "Página web de visualização" pede o mapa em Vega-Lite, com CDN travado e responsivo, à parte do BI; sem a página, esse épico ficaria sem entrega |
-| Eficácia em tabelas soltas, sem relação | O DiD já sai agregado do R por coorte e por raio; refazer a conta em DAX duplicaria o método |
-
-**Limitação:** o projeto foi validado fora do Power BI (schema oficial da Microsoft e
-conferência de que todo campo usado existe no modelo). Falta abri-lo no Power BI Desktop e
-conferir os números da seção 5 do guia.
 
 ## 33. Bairro das leituras antigas vindas do Neon
 
@@ -857,8 +832,8 @@ login de verdade, em que cada perfil vê páginas diferentes.
 
 | Decisão | Por quê |
 |---|---|
-| App em Python (Streamlit), não no Power BI nem na página web | A página web é um arquivo estático: senha num arquivo estático não protege nada. O Power BI só faz login com conta Microsoft publicada no serviço. O Streamlit roda no servidor, então o recorte por perfil não chega ao navegador de quem não pode ver |
-| O app mostra **tarefas**, não análise | O professor apontou redundância entre o app web e o Power BI. Aqui não há gráfico de análise: só "onde instalar", "o que conferir" e a lista de campo do agente, cada um no seu recorte |
+| App em Python (Streamlit), não na página web | A página web é um arquivo estático: senha num arquivo estático não protege nada. O Streamlit roda no servidor, então o recorte por perfil não chega ao navegador de quem não pode ver |
+| O app mostra **tarefas**, não análise | O professor apontou redundância entre os produtos do projeto. Aqui não há gráfico de análise: só "onde instalar", "o que conferir" e a lista de campo do agente, cada um no seu recorte |
 | Três perfis: gestor (Recife), gerente de distrito (o seu DS), agente de campo (os seus bairros) | Os papéis da GEVACZ que usam o dado; o menu e os dados mudam por perfil |
 | Usuários no Neon quando há `.env.local`; senão, SQLite local | Mesmo banco do pipeline; o modo local serve para demonstrar sem internet |
 | bcrypt, bloqueio após 5 falhas, mensagem única, senha provisória trocada no 1º acesso, sessão de 30 min | Práticas mínimas de autenticação (OWASP); o gestor cria contas sem nunca saber a senha final |
@@ -866,23 +841,6 @@ login de verdade, em que cada perfil vê páginas diferentes.
 
 **Limitação:** não há recuperação de senha por e-mail (o gestor redefine) nem login único
 (SSO) com a conta da Prefeitura.
-
-## 40. Power BI arquivado; o app passa a ser o produto
-
-**Decisão do grupo (28/11/2026):** deixar de lado o dashboard em Power BI. O app com login
-(item 39) passa a ser o produto, e a análise escrita fica no relatório Quarto.
-
-**Por quê:** o Power BI Desktop só roda no Windows e pede instalação; o login por perfil exige
-publicar no serviço da Microsoft. O app atende a GEVACZ no dia a dia, com cada perfil vendo o
-seu recorte.
-
-**O que fica:** `bi/` como histórico (`bi/ARQUIVADO.md`); as tabelas em formato estrela
-continuam sendo geradas, porque o app usa `pontos_mapa.csv`.
-
-**Risco anotado:** o épico "Dashboard de BI" do backlog e a camada de BI com DAX pedida pela
-disciplina de Análise e Visualização de Dados ficam sem entrega ativa. Combinar com o
-professor antes do SR2.
-
 
 ## 41. Pipeline reescrito em Python; R só no relatório
 
@@ -898,7 +856,6 @@ Quarto, que lê as tabelas geradas pelo Python.
 | Todas as regras numéricas em `pipeline/config.py` | Um lugar só para ver e mudar raio, janela, tolerâncias |
 | Mesmas regras, mesmos nomes de arquivo e de coluna | O app, o relatório e o notebook continuam lendo as mesmas tabelas |
 | Distâncias numa conta matricial (numpy) e banco gravado numa cópia trocada no fim | Cerca de 20 s contra 3 min; o banco nunca fica pela metade |
-| As tabelas em formato estrela do Power BI deixam de ser geradas; `pontos_mapa` vai para o SQLite | O Power BI foi arquivado (item 40); o app lê tudo de um lugar só |
 
 **Como foi conferido:** as saídas da versão em Python foram comparadas arquivo a arquivo com
 as da versão em R (mesmos dados, 28/11/2026): leituras tratadas, índices, cobertura, pontos de
