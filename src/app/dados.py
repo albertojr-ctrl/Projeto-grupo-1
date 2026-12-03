@@ -422,3 +422,43 @@ def impressao_digital() -> pd.DataFrame:
                    FROM fontes
                    WHERE id_execucao = (SELECT max(id_execucao) FROM fontes)
                    ORDER BY tipo DESC, arquivo""")
+
+
+def atraso_digitacao(u: Usuario) -> pd.DataFrame:
+    """Dias entre a coleta no campo e a digitacao na planilha, por distrito.
+    Mediana, e nao media, porque uma dezena de registros muito atrasados
+    deslocaria a media e esconderia o comportamento normal do distrito."""
+    df = _ler("""SELECT ds, julianday(dt_dig) - julianday(dt_coleta) AS atraso
+                 FROM leituras
+                 WHERE dt_dig IS NOT NULL AND dt_coleta IS NOT NULL""")
+    if not len(df):
+        return df
+    df = df[(df.atraso >= 0) & (df.atraso < 400)]      # datas invertidas e digitacao de arquivo antigo
+    df = recortar(df, u)
+    if not len(df):
+        return pd.DataFrame()
+    g = df.groupby("ds", as_index=False).agg(dias=("atraso", "median"),
+                                             leituras=("atraso", "size"))
+    return g.sort_values("dias", ascending=False)
+
+
+def lacunas_da_base() -> pd.DataFrame:
+    """O que ainda falta na base e so a GEVACZ pode resolver. Nao e erro do
+    pipeline: e informacao que nunca chegou na planilha."""
+    if not tem_tabela("leituras"):
+        return pd.DataFrame()
+    with sqlite3.connect(BANCO_PIPELINE) as con:
+        def n(sql: str) -> int:
+            return con.execute(sql).fetchone()[0]
+        linhas = [
+            (n("SELECT count(*) FROM armadilhas WHERE lat IS NULL"),
+             "armadilhas sem coordenada válida no georreferenciamento"),
+            (n("SELECT count(*) FROM pontos_edl WHERE status = 'ativa' "
+               "AND (data_instalacao IS NULL OR data_instalacao = '')"),
+             "locais de EDL ativos sem data de instalação"),
+            (n("SELECT count(*) FROM pontos_edl WHERE lat IS NULL"),
+             "locais de EDL sem coordenada nem par no shapefile"),
+            (n("SELECT count(*) FROM leituras WHERE n_ovos IS NULL"),
+             "leituras sem contagem de ovos (casa fechada, recusa, extravio)"),
+        ]
+    return pd.DataFrame(linhas, columns=["Quantos", "O que falta"])

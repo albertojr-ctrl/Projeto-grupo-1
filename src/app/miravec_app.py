@@ -187,6 +187,33 @@ def pagina_visao() -> None:
         st.caption(f"Os 15 bairros de maior densidade de ovos entre os {len(b)} do seu recorte, "
                    "somando todo o período. A lista completa está em **Onde instalar**.")
 
+    at = dados.atraso_digitacao(u)
+    if len(at) > 1:
+        import altair as alt
+
+        lentos = at[at.dias > 15]
+        titulo = (f"{', '.join('DS ' + d for d in lentos.ds)} passam de um ciclo "
+                  "entre coleta e digitação") if len(lentos) else \
+                 "Nenhum distrito passa de um ciclo entre coleta e digitação"
+        st.subheader(titulo)
+        ga = alt.Chart(at).mark_bar().encode(
+            x=alt.X("dias:Q", title="dias entre a coleta e a digitação (mediana)"),
+            y=alt.Y("ds:N", title=None, sort=list(at.ds)),
+            color=alt.condition(alt.datum.dias > 15, alt.value("#C04C1B"), alt.value("#2A78D6")),
+            tooltip=[alt.Tooltip("ds:N", title="DS"),
+                     alt.Tooltip("dias:Q", format=".0f", title="Dias (mediana)"),
+                     alt.Tooltip("leituras:Q", format=",.0f", title="Leituras")])
+        regua = alt.Chart(pd.DataFrame({"x": [15]})).mark_rule(
+            strokeDash=[5, 4], color="#47524C").encode(x="x:Q")
+        st.altair_chart((ga + regua).properties(height=26 * len(at) + 40),
+                        use_container_width=True)
+        st.caption(
+            "A linha tracejada é o ciclo de 15 dias. Enquanto o dado não é digitado, ninguém "
+            "fora do distrito o enxerga: um atraso acima de um ciclo significa decidir com a "
+            "foto da quinzena anterior. É mediana, não média, porque alguns poucos registros "
+            "muito atrasados deslocariam a média."
+        )
+
     st.caption("No menu: o **Mapa** mostra onde estão os pontos quentes; **Onde instalar** dá a lista "
                "de bairros; **Contexto** cruza o IDO com casos de dengue, chuva e população.")
 
@@ -811,6 +838,19 @@ def pagina_qualidade() -> None:
         st.download_button("Baixar o dicionário (CSV)",
                            d.to_csv(index=False).encode("utf-8-sig"),
                            "dicionario_de_dados.csv", "text/csv")
+
+    lac = dados.lacunas_da_base()
+    if len(lac):
+        st.subheader("O que ainda falta na base")
+        st.caption(
+            "Não é erro do pipeline: é informação que nunca chegou na planilha e só a GEVACZ "
+            "pode preencher. Está aqui para que ninguém leia os números sem saber do que eles "
+            "não dão conta."
+        )
+        v = lac.assign(Quantos=lac.Quantos.map(lambda q: f"{q:,}".replace(",", ".")))
+        st.dataframe(v, hide_index=True, use_container_width=True)
+        st.caption("O raio de alcance da EDL, de 500 m, também é uma premissa a confirmar "
+                   "com a equipe: é ela que define o que conta como coberto.")
 
     fp = dados.impressao_digital()
     if len(fp):
