@@ -20,11 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auth  # noqa: E402
 from armazenamento import Armazenamento  # noqa: E402
 
-DEMO = [
-    ("gestor@miravec.demo", "Gestor (demonstração)", "gestor", None, None),
-    ("gerente.ds6@miravec.demo", "Gerente do DS VI (demonstração)", "gerente_ds", "VI", None),
-    ("agente.boaviagem@miravec.demo", "Agente de Boa Viagem (demonstração)", "agente", "VI", ["BOA VIAGEM"]),
-]
+DEMO = auth.CONTAS_DEMO     # a mesma lista dos botoes de demonstracao da tela de login
 
 
 def main() -> None:

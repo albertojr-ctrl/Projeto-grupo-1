@@ -19,7 +19,13 @@ import pandas as pd
 from auth import Usuario
 
 RAIZ = Path(__file__).resolve().parents[2]
-BANCO_PIPELINE = RAIZ / "data" / "processed" / "miravec.sqlite"
+# O banco que o pipeline grava fica fora do git. No Streamlit Cloud ele nao
+# existe, e o app le a copia publica (python -m pipeline.publicar), sem endereco.
+_DIR_LOCAL = RAIZ / "data" / "processed"
+_DIR_PUBLICO = RAIZ / "data" / "publico"
+DIR_DADOS = _DIR_LOCAL if (_DIR_LOCAL / "miravec.sqlite").exists() else _DIR_PUBLICO
+BANCO_PIPELINE = DIR_DADOS / "miravec.sqlite"
+COPIA_PUBLICA = DIR_DADOS == _DIR_PUBLICO
 
 SITUACAO = {None: "lida", "F": "fechada", "E": "extraviada", "R": "recusada", "D": "desaparecida",
             "REC": "palheta recuperada", "REC-2025": "palheta recuperada", "REC-2026": "palheta recuperada"}
@@ -185,7 +191,7 @@ def grade_calor(u: Usuario) -> pd.DataFrame:
 def contorno_bairros() -> dict | None:
     """Polígonos dos bairros (data/processed/mapa/bairros.geojson): orientam o mapa mesmo sem fundo."""
     import json
-    arq = RAIZ / "data" / "processed" / "mapa" / "bairros.geojson"
+    arq = DIR_DADOS / "mapa" / "bairros.geojson"
     return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else None
 
 

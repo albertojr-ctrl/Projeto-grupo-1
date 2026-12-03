@@ -159,3 +159,50 @@ def test_armazenamento_normaliza_url_sqlalchemy(monkeypatch):
     assert b.url == "postgresql://u:s@host/neondb"
     assert urls == ["postgresql://u:s@host/neondb"]
 
+
+
+# --- Acesso de demonstracao ----------------------------------------------------
+
+def test_demo_entra_sem_senha_e_sem_troca_obrigatoria(banco, monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    for email, _, perfil, ds, _ in auth.CONTAS_DEMO:
+        u = auth.entrar_demo(banco, email)
+        assert u.perfil == perfil and u.ds == ds and not u.trocar_senha
+
+
+def test_demo_nao_pode_ser_trancada_por_quem_entra_antes(banco):
+    email = auth.CONTAS_DEMO[0][0]
+    auth.entrar_demo(banco, email)
+    with pytest.raises(auth.ErroLogin):
+        auth.trocar_senha(banco, email, "qualquer", "outraSenha123")
+    with pytest.raises(auth.ContaDeDemonstracao):
+        auth.redefinir_senha(banco, email)
+    with pytest.raises(auth.ContaDeDemonstracao):
+        auth.definir_ativo(banco, email, False)
+    assert auth.entrar_demo(banco, email).email == email
+
+
+def test_demo_se_recria_se_o_banco_voltar_vazio(banco):
+    # no Streamlit Cloud o SQLite de usuarios some a cada reinicio
+    assert not banco.consultar("SELECT 1 FROM miravec_usuarios")
+    auth.entrar_demo(banco, auth.CONTAS_DEMO[1][0])
+    assert len(banco.consultar("SELECT 1 FROM miravec_usuarios")) == len(auth.CONTAS_DEMO)
+
+
+def test_demo_destrava_conta_criada_com_senha_provisoria(banco):
+    email, nome, perfil, ds, bairros = auth.CONTAS_DEMO[0]
+    auth.criar_usuario(banco, email, nome, perfil, ds, bairros)        # trocar_senha = 1
+    assert not auth.entrar_demo(banco, email).trocar_senha
+
+
+def test_demo_desligada(banco, monkeypatch):
+    monkeypatch.setenv("MIRAVEC_DEMO", "0")
+    with pytest.raises(auth.ErroLogin):
+        auth.entrar_demo(banco, auth.CONTAS_DEMO[0][0])
+    assert not banco.consultar("SELECT 1 FROM miravec_usuarios")
+
+
+def test_demo_so_vale_para_o_dominio_de_demonstracao(banco):
+    auth.criar_usuario(banco, "ana@recife.pe.gov.br", "Ana", "gestor", senha="segredo123")
+    with pytest.raises(auth.ErroLogin):
+        auth.entrar_demo(banco, "ana@recife.pe.gov.br")

@@ -79,6 +79,16 @@ def ler_env_local() -> None:
             chave = chave.strip().removeprefix("export ").strip()
             if chave in chaves and not os.environ.get(chave):
                 os.environ[chave] = valor.strip().strip('"').strip("'")
+    # No Streamlit Cloud nao ha .env.local: as chaves ficam em Settings > Secrets.
+    # A documentacao diz que as chaves da raiz viram variaveis de ambiente, mas nao
+    # diz se ja estao la quando o app comeca; ler do st.secrets tira a duvida.
+    try:
+        import streamlit as st
+        for chave in chaves:
+            if not os.environ.get(chave) and chave in st.secrets:
+                os.environ[chave] = str(st.secrets[chave])
+    except Exception:       # fora do Streamlit, ou sem secrets.toml: segue com o que tem
+        pass
 
 
 class Armazenamento:

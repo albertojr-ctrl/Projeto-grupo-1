@@ -81,6 +81,22 @@ def tela_login() -> None:
         st.caption("Ovitrampas e estações disseminadoras · GEVACZ Recife")
         if st.session_state.get("aviso"):
             st.info(st.session_state.pop("aviso"))
+        if auth.demo_ligado():
+            st.markdown("**Acesso de demonstração**")
+            st.caption("Sem senha. Os três perfis veem os mesmos dados com recortes diferentes: "
+                       "o Recife inteiro, um distrito e os bairros de um agente.")
+            rotulos = {"gestor": "Gestor  \nRecife inteiro", "gerente_ds": "Gerente  \nDS VI",
+                       "agente": "Agente  \nBoa Viagem"}
+            colunas = st.columns(len(auth.CONTAS_DEMO))
+            for col, (email_demo, _, perfil, _, _) in zip(colunas, auth.CONTAS_DEMO):
+                if col.button(rotulos[perfil], key=f"demo_{perfil}", use_container_width=True):
+                    try:
+                        st.session_state.usuario = auth.entrar_demo(banco(), email_demo)
+                        st.session_state.ultimo_uso = time.time()
+                        st.rerun()
+                    except auth.ErroLogin as e:
+                        st.error(str(e))
+            st.markdown("**Ou entre com a sua conta**")
         with st.form("login"):
             email = st.text_input("E-mail", autocomplete="username")
             senha = st.text_input("Senha", type="password", autocomplete="current-password")
@@ -337,7 +353,11 @@ def pagina_usuarios() -> None:
 
     if len(lista):
         st.subheader("Redefinir senha ou desativar")
-        outros = [e for e in lista.email if e != u.email]
+        if auth.eh_demo(u.email):
+            st.caption("Na conta de demonstração esta parte fica desligada: como ela entra sem senha, "
+                       "qualquer pessoa poderia redefinir ou desativar a conta de outra.")
+            return
+        outros = [e for e in lista.email if e != u.email and not auth.eh_demo(e)]
         if outros:
             alvo = st.selectbox("Usuário", outros)
             c = st.columns(3)
@@ -356,6 +376,9 @@ def pagina_conta() -> None:
     st.header("Minha conta")
     st.write(f"**{u.nome}** · {u.email}")
     st.write(f"Perfil: {u.perfil_nome} · Recorte: {u.area}")
+    if auth.eh_demo(u.email):
+        st.info("Esta é uma conta de demonstração, compartilhada e sem senha: não dá para trocar a senha.")
+        return
     tela_trocar_senha(u, obrigatoria=False)
 
 # paleta acessível testada para daltonismo e contraste (docs/acessibilidade.md): laranja claro -> escuro, EDL em azul
@@ -1004,7 +1027,7 @@ def main() -> None:
     if not u:
         tela_login()
         return
-    if u.trocar_senha:
+    if u.trocar_senha and not auth.eh_demo(u.email):
         tela_trocar_senha(u, obrigatoria=True)
         return
     with st.sidebar:
@@ -1014,7 +1037,8 @@ def main() -> None:
             st.rerun()
         try:
             e = dados.ultima_execucao()
-            st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}")
+            copia = " · cópia pública, sem endereços" if dados.COPIA_PUBLICA else ""
+            st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}{copia}")
         except dados.SemDados:
             pass
         st.caption(f"Usuários em: {banco().onde}")

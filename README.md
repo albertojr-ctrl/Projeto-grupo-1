@@ -145,11 +145,10 @@ pip install -r requirements.txt
 python src/etl/main.py                                    # Camada 1 (opcional): CSV + Open-Meteo -> Mongo -> PySpark -> Neon
 PYTHONPATH=src python -m pipeline.extracao.externas       # APIs externas: InfoDengue, Open-Meteo, IBGE, INMET
 python main.py                                            # Camada 2: Neon (ou planilhas) -> SQLite Gold
-python src/app/criar_usuarios.py --demo                   # só na primeira vez
 streamlit run streamlit_app.py                            # Camada 3: Dashboard + Assistente IA
 python src/mcp_server/servidor.py                         # Camada 4: Servidor MCP via stdio
 
-python -m pytest -q                                       # suíte completa (pipeline, app e MCP: 75 testes)
+python -m pytest -q                                       # suíte completa (pipeline, app e MCP)
 python tests/conferencia_manual_indices.py                # IPO e IDO à mão
 quarto render reports/relatorio-eda.qmd                   # relatório (R com dplyr, ggplot2, patchwork, sf)
 
@@ -159,6 +158,29 @@ docker compose up app                                     # http://localhost:850
 ```
 
 Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
+
+**Entrar no app.** A tela de login tem três botões de **acesso de demonstração**, um por
+perfil (gestor, gerente do DS VI, agente de Boa Viagem), que entram sem senha. Essas contas
+não trocam de senha nem podem ser desativadas, para que quem entra primeiro não tranque quem
+vem depois. Contas reais continuam pelo e-mail e senha (`python src/app/criar_usuarios.py
+--gestor ...`). Para desligar a demonstração: `MIRAVEC_DEMO=0`.
+
+### Publicar no Streamlit Community Cloud
+
+O banco do pipeline fica fora do git, e o Cloud só enxerga o GitHub. O app publicado lê uma
+**cópia pública** em `data/publico/`, sem nenhuma coluna de endereço (a mesma regra do app
+HTML: o local aparece, o logradouro não). Na máquina que tem os shapefiles, depois do pipeline:
+
+```bash
+python -m pipeline.publicar        # ou: docker compose build pipeline && docker compose run --rm pipeline python -m pipeline.publicar
+git add data/publico && git commit -m "Atualiza a cópia pública do banco" && git push
+```
+
+O script recusa publicar se o pipeline rodou sem os shapefiles, porque a cobertura e a eficácia
+sairiam diferentes. Em share.streamlit.io: repositório `albertojr-ctrl/Projeto-grupo-1`,
+branch `main`, arquivo `streamlit_app.py`, Python 3.12, e em **Secrets** a `DEEPSEEK_API_KEY`
+(e, se quiser guardar usuários reais, a `DATABASE_URL` do Neon; sem ela os usuários ficam
+num SQLite que volta vazio a cada reinício, e as contas de demonstração se recriam sozinhas).
 
 ---
 

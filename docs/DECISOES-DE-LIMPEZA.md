@@ -837,6 +837,8 @@ login de verdade, em que cada perfil vê páginas diferentes.
 | Três perfis: gestor (Recife), gerente de distrito (o seu DS), agente de campo (os seus bairros) | Os papéis da GEVACZ que usam o dado; o menu e os dados mudam por perfil |
 | Usuários no Neon quando há `.env.local`; senão, SQLite local | Mesmo banco do pipeline; o modo local serve para demonstrar sem internet |
 | bcrypt, bloqueio após 5 falhas, mensagem única, senha provisória trocada no 1º acesso, sessão de 30 min | Práticas mínimas de autenticação (OWASP); o gestor cria contas sem nunca saber a senha final |
+| Acesso de demonstração por botão, sem senha, em contas que não trocam senha nem são desativadas (`MIRAVEC_DEMO=0` desliga) | Com a senha provisória, a primeira pessoa a entrar numa conta de demonstração trocava a senha e trancava todas as outras, inclusive quem avalia. As contas reais seguem as regras da linha acima |
+| App publicado lê uma cópia do banco sem colunas de endereço (`python -m pipeline.publicar`) | O Streamlit Cloud só enxerga o GitHub, e o banco do pipeline fica fora do git. Mesma regra do app HTML: o local aparece, o logradouro não. O script recusa publicar sem os shapefiles, que mudam a cobertura e a eficácia |
 | Agente responde as pendências (conferida, corrigida, não conseguiu) | Fecha o ciclo do item 36: a pendência sai do pipeline, vai a quem está na área e a resposta fica registrada com quem e quando |
 
 **Limitação:** não há recuperação de senha por e-mail (o gestor redefine) nem login único

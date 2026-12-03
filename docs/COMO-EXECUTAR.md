@@ -176,19 +176,24 @@ python tests/comparar_neon_planilhas.py
 | Gerente de distrito | Só o seu DS | Visão geral, Mapa, Onde instalar, Contexto, Conferir na origem, **Assistente IA** |
 | Agente de campo | Só os seus bairros | Minha área, Mapa, Conferir na origem, **Assistente IA** |
 
-**Windows (dois cliques):** rode a Parte 2 antes e clique em **`scripts/abrir_app.bat`**. Na primeira vez ele cria as três contas de demonstração e mostra a senha provisória.
+**Windows (dois cliques):** rode a Parte 2 antes e clique em **`scripts/abrir_app.bat`**.
 
 **Terminal (Windows, Mac ou Linux):**
 
 ```bash
-python src/app/criar_usuarios.py --demo      # ou: --gestor email@x.gov.br "Nome"
 streamlit run streamlit_app.py
 ```
 
-Contas de demonstração criadas pelo `--demo`:
-- Gestor: `gestor@miravec.demo`
+**Para entrar:** a tela de login tem três botões de **acesso de demonstração**, que entram sem
+senha, um por perfil:
+- Gestor: `gestor@miravec.demo` (Recife inteiro)
 - Gerente do DS VI: `gerente.ds6@miravec.demo`
 - Agente de Boa Viagem: `agente.boaviagem@miravec.demo`
+
+As contas são criadas no primeiro clique e não trocam de senha nem podem ser desativadas, para
+que ninguém tranque quem vem depois. Contas reais saem de
+`python src/app/criar_usuarios.py --gestor email@x.gov.br "Nome"`. `MIRAVEC_DEMO=0` desliga os
+botões.
 
 **Onde ficam os usuários:** com `.env.local`, no **Neon**; sem ele, em `data/app/miravec_app.sqlite`.
 
