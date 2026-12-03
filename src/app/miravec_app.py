@@ -36,7 +36,7 @@ from mcp_server.banco import BancoComLimite, BancoRecortadoSQLite  # noqa: E402
 INATIVIDADE_S = 30 * 60
 STATUS = ["conferida: está certa na origem", "corrigida na planilha", "não consegui conferir"]
 
-st.set_page_config(page_title="MIRAVEC", page_icon="🦟", layout="wide")
+st.set_page_config(page_title="MIRAVEC", page_icon=":material/pest_control:", layout="wide")
 
 
 @st.cache_resource
@@ -135,6 +135,16 @@ def tela_trocar_senha(u: auth.Usuario, obrigatoria: bool) -> None:
 
 # --- Páginas -------------------------------------------------------------------
 
+def tracos(df: pd.DataFrame) -> pd.DataFrame:
+    """So para mostrar: celula de texto vazia vira um traco em vez de "None". Numeros ficam como estao."""
+    df = df.copy()
+    for c in df.columns:
+        # no pandas 3 texto e "str", no 2 era object: os dois contam
+        if pd.api.types.is_object_dtype(df[c]) or pd.api.types.is_string_dtype(df[c]):
+            df[c] = df[c].where(df[c].notna() & (df[c].astype(str).str.strip() != ""), "—")
+    return df
+
+
 def num(x, casas=0):
     if x is None or pd.isna(x):
         return "—"
@@ -167,12 +177,12 @@ def pagina_visao() -> None:
             x=alt.X("ciclo_rotulo:N", title=None,
                     sort=list(s.ciclo_rotulo),
                     axis=alt.Axis(labelAngle=-45, labelOverlap=True)))
-        g_ido = base.mark_line(color="#2A78D6", point=True).encode(
+        g_ido = base.mark_line(color="#3987E5", point=alt.OverlayMarkDef(color="#3987E5", filled=True, size=28)).encode(
             y=alt.Y("ido:Q", title="IDO — ovos por armadilha positiva"),
             tooltip=[alt.Tooltip("ciclo_rotulo:N", title="Ciclo"),
                      alt.Tooltip("ido:Q", format=".0f", title="IDO"),
                      alt.Tooltip("examinadas:Q", format=",.0f", title="Examinadas")])
-        g_ipo = base.mark_line(color="#C04C1B", point=True).encode(
+        g_ipo = base.mark_line(color="#E0703A", point=alt.OverlayMarkDef(color="#E0703A", filled=True, size=28)).encode(
             y=alt.Y("ipo:Q", title="IPO — % de armadilhas com ovo",
                     scale=alt.Scale(domain=[90, 100])),
             tooltip=[alt.Tooltip("ciclo_rotulo:N", title="Ciclo"),
@@ -192,7 +202,7 @@ def pagina_visao() -> None:
     if len(b) > 1:
         st.subheader("Onde o IDO está mais alto")
         topo = b.head(15)
-        gb = alt.Chart(topo).mark_bar(color="#2A78D6").encode(
+        gb = alt.Chart(topo).mark_bar(color="#3987E5").encode(
             x=alt.X("ido:Q", title="IDO — ovos por armadilha positiva"),
             y=alt.Y("bairro:N", title=None, sort=list(topo.bairro)),
             tooltip=[alt.Tooltip("bairro:N", title="Bairro"), alt.Tooltip("ds:N", title="DS"),
@@ -215,12 +225,12 @@ def pagina_visao() -> None:
         ga = alt.Chart(at).mark_bar().encode(
             x=alt.X("dias:Q", title="dias entre a coleta e a digitação (mediana)"),
             y=alt.Y("ds:N", title=None, sort=list(at.ds)),
-            color=alt.condition(alt.datum.dias > 15, alt.value("#C04C1B"), alt.value("#2A78D6")),
+            color=alt.condition(alt.datum.dias > 15, alt.value("#E0703A"), alt.value("#3987E5")),
             tooltip=[alt.Tooltip("ds:N", title="DS"),
                      alt.Tooltip("dias:Q", format=".0f", title="Dias (mediana)"),
                      alt.Tooltip("leituras:Q", format=",.0f", title="Leituras")])
         regua = alt.Chart(pd.DataFrame({"x": [15]})).mark_rule(
-            strokeDash=[5, 4], color="#47524C").encode(x="x:Q")
+            strokeDash=[5, 4], color="#8D968F").encode(x="x:Q")
         st.altair_chart((ga + regua).properties(height=26 * len(at) + 40),
                         use_container_width=True)
         st.caption(
@@ -291,8 +301,8 @@ def pagina_pendencias() -> None:
     mostrar = v.rename(columns={"ds": "DS", "id_ovt": "armadilha", "n_ovos": "ovos", "dt_coleta": "coleta",
                                 "dt_leitura": "leitura", "dt_dig": "digitação", "nota": "observação",
                                 "email": "respondido por", "quando": "em"})
-    st.dataframe(mostrar[["ano", "ciclo", "DS", "bairro", "armadilha", "ovos", "situação", "coleta", "leitura",
-                          "digitação", "motivo", "status", "observação", "respondido por", "em"]],
+    st.dataframe(tracos(mostrar[["ano", "ciclo", "DS", "bairro", "armadilha", "ovos", "situação", "coleta", "leitura",
+                                 "digitação", "motivo", "status", "observação", "respondido por", "em"]]),
                  hide_index=True, use_container_width=True,
                  column_config={"ano": st.column_config.NumberColumn(format="%d"),
                                 "ovos": st.column_config.NumberColumn(format="%d")})
@@ -321,7 +331,7 @@ def pagina_usuarios() -> None:
     if len(lista):
         tabela = lista.assign(
             perfil=lista.perfil.map(auth.PERFIS),
-            ds=lista.ds.map(lambda d: f"DS {d}" if d else ""),
+            ds=lista.ds.map(lambda d: f"DS {d}" if isinstance(d, str) and d else "—"),
             bairros=lista.bairros.fillna("").str.replace(";", ", ").str.title(),
             ativo=lista.ativo.map({1: "sim", 0: "não"}),
             trocar_senha=lista.trocar_senha.map({1: "sim", 0: "não"}),
@@ -329,7 +339,7 @@ def pagina_usuarios() -> None:
             ultimo_login=lista.ultimo_login.fillna("").str[:16].str.replace("T", " ")
         ).rename(columns={"email": "e-mail", "ds": "distrito", "trocar_senha": "senha provisória",
                           "criado_em": "criado em (UTC)", "ultimo_login": "último acesso (UTC)"})
-        st.dataframe(tabela, hide_index=True, use_container_width=True)
+        st.dataframe(tracos(tabela), hide_index=True, use_container_width=True)
 
     st.subheader("Novo usuário")
     perfil = st.selectbox("Perfil", list(auth.PERFIS), format_func=auth.PERFIS.get)
@@ -382,8 +392,12 @@ def pagina_conta() -> None:
     tela_trocar_senha(u, obrigatoria=False)
 
 # paleta acessível testada para daltonismo e contraste (docs/acessibilidade.md): laranja claro -> escuro, EDL em azul
-CORES_CLASSE = {0: [185, 189, 181], 1: [236, 149, 98], 2: [224, 112, 58], 3: [192, 76, 27],
-                4: [138, 53, 16], 5: [42, 120, 214]}
+# no tema escuro (o do HTML): "sem leitura" em cinza escuro, para nao chamar mais atencao que o dado,
+# e o azul da EDL mais claro. A rampa do IDO e a mesma nos dois temas.
+CORES_CLASSE = {0: [91, 97, 92], 1: [236, 149, 98], 2: [224, 112, 58], 3: [192, 76, 27],
+                4: [138, 53, 16], 5: [57, 135, 229]}
+COR_DIVISA = [125, 134, 127, 170]                                  # divisa dos bairros
+COR_CONTORNO, COR_PRIORIDADE = [185, 192, 186, 200], [232, 235, 230, 255]
 
 
 def pagina_mapa() -> None:
@@ -407,29 +421,37 @@ def pagina_mapa() -> None:
         g["poligono"] = [[[a, b], [c, b], [c, d], [a, d]] for a, b, c, d in
                          zip(g.lon_min, g.lat_min, g.lon_max, g.lat_max)]
         camadas.append(pdk.Layer("PolygonLayer", g, get_polygon="poligono", get_fill_color="cor",
-                                 get_line_color=[71, 82, 76, 140], line_width_min_pixels=1, pickable=True))
+                                 get_line_color=[75, 84, 78, 160], line_width_min_pixels=1, pickable=True))
         dica = "IDO {ido} · {armadilhas} armadilhas · {quentes} pontos quentes, {prioridade} sem EDL"
         st.caption("Cada célula tem 500 m de lado e pelo menos 3 armadilhas; a cor é o quartil do IDO "
                    "entre as células. Célula com uma armadilha só não aparece: não descreve uma área.")
     else:
         p["cor"] = [CORES_CLASSE[int(c)] + [230] for c in p.classe_ordem]
         p["raio"] = [55 if t == "EDL" else 40 for t in p.tipo]
-        p["contorno"] = [[0, 0, 0, 255] if pr == "sim" else [71, 82, 76, 220] for pr in p.prioridade]
+        # toda ovitrampa tem contorno: o ponto quente escuro some no fundo escuro sem ele
+        # (docs/acessibilidade.md, secao 3)
         p["ido_txt"] = [f"IDO {v:.0f}" if pd.notna(v) else "" for v in p.ido]
         camadas.append(pdk.Layer("ScatterplotLayer", p, get_position=["lon", "lat"], get_fill_color="cor",
-                                 get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color="contorno",
+                                 get_radius="raio", radius_min_pixels=3, stroked=True, get_line_color=COR_CONTORNO,
                                  line_width_min_pixels=1, pickable=True))
+        # a prioridade ganha um anel claro e mais grosso por cima (espessura por ponto quebra o mapa)
+        prio = p[p.prioridade == "sim"]
+        if len(prio):
+            camadas.append(pdk.Layer("ScatterplotLayer", prio, get_position=["lon", "lat"], get_radius="raio",
+                                     radius_min_pixels=3, stroked=True, filled=False,
+                                     get_line_color=COR_PRIORIDADE, line_width_min_pixels=2.5))
         dica = "{tipo} {id} · {bairro} · {classe} {ido_txt}"
         legenda = sorted(p[["classe_ordem", "classe"]].drop_duplicates().itertuples(index=False))
         st.markdown(" ".join(
             f"<span style='display:inline-block;width:.8em;height:.8em;border-radius:50%;"
-            f"background:rgb({','.join(map(str, CORES_CLASSE[int(o)]))});border:1px solid #555'></span> {c}&nbsp;&nbsp;"
+            f"background:rgb({','.join(map(str, CORES_CLASSE[int(o)]))});border:1px solid rgba(232,235,230,.45)'></span> {c}&nbsp;&nbsp;"
             for o, c in legenda), unsafe_allow_html=True)
-        st.caption("Contorno preto: ponto quente sem EDL a até 500 m (prioridade).")
+        st.caption("Contorno claro e mais grosso: ponto quente sem EDL a até 500 m (prioridade).")
     contorno = dados.contorno_bairros()
     if contorno:
+        # sem preenchimento: o mapa de fundo (ruas) aparece por baixo; a divisa orienta mesmo sem ele
         camadas.insert(0, pdk.Layer("GeoJsonLayer", contorno, stroked=True, filled=False,
-                                    get_line_color=[90, 90, 90, 150], line_width_min_pixels=1))
+                                    get_line_color=COR_DIVISA, line_width_min_pixels=1))
     vista = pdk.ViewState(latitude=float(p.lat.mean()), longitude=float(p.lon.mean()),
                           zoom=12 if u.perfil == "gestor" else 13)
     st.pydeck_chart(pdk.Deck(layers=camadas, initial_view_state=vista, tooltip={"text": dica},
@@ -501,7 +523,7 @@ def pagina_contexto() -> None:
     base = alt.Chart(s).encode(x=x_semana)
     # so as semanas medidas: com os vazios no meio, a linha quebrava a cada semana sem coleta
     medidas = s[s.ido_recorte.notna()]
-    g_ido = alt.Chart(medidas).mark_line(color="#2A78D6", point=True).encode(
+    g_ido = alt.Chart(medidas).mark_line(color="#3987E5", point=alt.OverlayMarkDef(color="#3987E5", filled=True, size=28)).encode(
         x=x_semana,
         y=alt.Y("ido_recorte:Q", title=f"IDO ({u.area})"),
         tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO"),
@@ -513,7 +535,7 @@ def pagina_contexto() -> None:
         titulo_ido += f" · leituras até a semana de {medidas.semana.max():%d/%m/%Y}"
     graficos = [g_ido.properties(height=180, title=titulo_ido)]
     if "casos_dengue" in s:
-        graficos.append(base.mark_bar(color="#C04C1B").encode(
+        graficos.append(base.mark_bar(color="#E0703A").encode(
             y=alt.Y("casos_dengue:Q", title="casos de dengue (Recife)"),
             tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), "casos_dengue:Q"]).properties(
                 height=150, title="Casos semanais de dengue notificados no Recife (InfoDengue)"))
@@ -746,7 +768,7 @@ def pagina_eficacia() -> None:
         barra = base.mark_rule(size=3, color="#7FA7C9").encode(
             x=alt.X("ic95_inf:Q", title="Efeito no IDO", axis=alt.Axis(format="+.0%")),
             x2="ic95_sup:Q")
-        ponto = base.mark_point(size=160, filled=True, color="#2A78D6").encode(
+        ponto = base.mark_point(size=160, filled=True, color="#3987E5").encode(
             x="efeito_ido:Q",
             tooltip=[alt.Tooltip("faixa:N", title="Raio"),
                      alt.Tooltip("efeito_ido:Q", format="+.1%", title="Efeito"),
@@ -794,7 +816,7 @@ def pagina_eficacia() -> None:
             y=alt.Y("efeito_ido:Q", title="Efeito no IDO", axis=alt.Axis(format="+.0%"),
                     scale=alt.Scale(domain=[-LIM, LIM], clamp=True)),
             color=alt.condition(alt.datum.efeito_ido < 0,
-                                alt.value("#2A78D6"), alt.value("#C04C1B")),
+                                alt.value("#3987E5"), alt.value("#E0703A")),
             tooltip=[alt.Tooltip("coorte:N", title="Instalação"),
                      alt.Tooltip("armadilhas_tratadas:Q", title="Armadilhas"),
                      alt.Tooltip("variacao_tratadas:Q", format="+.1%", title="Variação tratadas"),
@@ -862,7 +884,7 @@ def pagina_qualidade() -> None:
         escolha = st.selectbox("Ver exemplos de", list(rotulo_para_tabela))
         ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha])
         if len(ex):
-            st.dataframe(ex, hide_index=True, use_container_width=True)
+            st.dataframe(tracos(ex), hide_index=True, use_container_width=True)
             st.caption(f"Primeiras {len(ex)} linhas. A tabela completa está no banco, "
                        "em `data/processed/miravec.sqlite`.")
 
@@ -933,12 +955,12 @@ def pagina_distancia() -> None:
 
     st.subheader("O IPO não distingue estar perto de estar longe")
     base = alt.Chart(d).encode(y=alt.Y("faixa:N", title=None, sort=list(d.faixa)))
-    g_ipo = base.mark_point(size=180, filled=True, color="#C04C1B").encode(
+    g_ipo = base.mark_point(size=180, filled=True, opacity=1, color="#E0703A").encode(
         x=alt.X("ipo:Q", title="IPO — % de armadilhas com ovo",
                 scale=alt.Scale(domain=[90, 100], nice=False, zero=False)),
         tooltip=[alt.Tooltip("faixa:N", title="Faixa"), alt.Tooltip("ipo:Q", format=".1f", title="IPO %"),
                  alt.Tooltip("armadilhas:Q", title="Armadilhas")])
-    g_ido = base.mark_bar(color="#2A78D6").encode(
+    g_ido = base.mark_bar(color="#3987E5").encode(
         x=alt.X("ido:Q", title="IDO — ovos por armadilha positiva"),
         tooltip=[alt.Tooltip("faixa:N", title="Faixa"), alt.Tooltip("ido:Q", format=".0f", title="IDO"),
                  alt.Tooltip("armadilhas:Q", title="Armadilhas")])
@@ -971,19 +993,19 @@ def pagina_distancia() -> None:
     o = dados.distribuicao_de_ovos(u)
     if len(o):
         st.subheader("Quantos ovos tem uma palheta positiva")
-        g = alt.Chart(o).mark_bar(color="#2A78D6").encode(
-            x=alt.X("faixa:N", title="Ovos na leitura", sort=list(o.faixa)),
+        g = alt.Chart(o).mark_bar(color="#3987E5").encode(
+            x=alt.X("faixa:N", title="Ovos na leitura", sort=list(o.faixa), axis=alt.Axis(labelAngle=0)),
             y=alt.Y("leituras:Q", title="Leituras positivas"),
             tooltip=[alt.Tooltip("faixa:N", title="Faixa"),
                      alt.Tooltip("leituras:Q", format=",.0f", title="Leituras"),
                      alt.Tooltip("pct:Q", format=".1f", title="% do total")])
         st.altair_chart(g.properties(height=220), use_container_width=True)
         acima = o[o.faixa.astype(str).isin(["501 a 1.000", "mais de 1.000"])].leituras.sum()
+        # num() formata so os numeros: um replace(",", ".") no texto todo trocava a virgula da frase
         st.caption(
-            f"De {o.leituras.sum():,.0f} leituras positivas, {acima:,.0f} passam de 500 ovos "
-            f"({100 * acima / o.leituras.sum():.1f}%). A maior parte da infestação está espalhada em "
+            f"De {num(o.leituras.sum())} leituras positivas, {num(acima)} passam de 500 ovos "
+            f"({num(100 * acima / o.leituras.sum(), 1)}%). A maior parte da infestação está espalhada em "
             "muitas armadilhas de contagem média, não concentrada em poucos focos enormes."
-            .replace(",", ".")
         )
 
 
@@ -1016,8 +1038,8 @@ def pagina_cadastro() -> None:
                     "Local": d.nome_pe, "Tipo": d.tipo_pe,
                     "Estações": d.qt_edl, "Situação": d.status,
                     "Instalação": d.data_instalacao, "Origem da coordenada": d.coord_fonte})
-    st.dataframe(t[["Código", "DS", "Bairro", "Local", "Tipo", "Estações",
-                    "Situação", "Instalação", "Origem da coordenada"]],
+    st.dataframe(tracos(t[["Código", "DS", "Bairro", "Local", "Tipo", "Estações",
+                           "Situação", "Instalação", "Origem da coordenada"]]),
                  hide_index=True, use_container_width=True)
     st.download_button("Baixar o cadastro (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
                        "cadastro_edl.csv", "text/csv")
@@ -1028,19 +1050,19 @@ def pagina_cadastro() -> None:
     )
 
 PAGINAS = {
-    "visao":      (pagina_visao, "Visão geral", "📍"),
-    "area":       (pagina_area, "Minha área", "📍"),
-    "mapa":       (pagina_mapa, "Mapa", "🗺️"),
-    "contexto":   (pagina_contexto, "Contexto", "🌧️"),
-    "instalar":   (pagina_instalar, "Onde instalar", "🎯"),
-    "distancia":  (pagina_distancia, "Distância e ovos", "📏"),
-    "eficacia":   (pagina_eficacia, "Eficácia das EDLs", "🧪"),
-    "cadastro":   (pagina_cadastro, "Cadastro de EDLs", "📋"),
-    "pendencias": (pagina_pendencias, "Conferir na origem", "✅"),
-    "qualidade":  (pagina_qualidade, "Qualidade dos dados", "🔍"),
-    "assistente": (pagina_assistente, "Assistente IA", "🤖"),
-    "usuarios":   (pagina_usuarios, "Usuários", "👥"),
-    "conta":      (pagina_conta, "Minha conta", "🔑"),
+    "visao":      (pagina_visao, "Visão geral", ":material/dashboard:"),
+    "area":       (pagina_area, "Minha área", ":material/home_pin:"),
+    "mapa":       (pagina_mapa, "Mapa", ":material/map:"),
+    "contexto":   (pagina_contexto, "Contexto", ":material/rainy:"),
+    "instalar":   (pagina_instalar, "Onde instalar", ":material/add_location_alt:"),
+    "distancia":  (pagina_distancia, "Distância e ovos", ":material/straighten:"),
+    "eficacia":   (pagina_eficacia, "Eficácia das EDLs", ":material/science:"),
+    "cadastro":   (pagina_cadastro, "Cadastro de EDLs", ":material/inventory_2:"),
+    "pendencias": (pagina_pendencias, "Conferir na origem", ":material/fact_check:"),
+    "qualidade":  (pagina_qualidade, "Qualidade dos dados", ":material/verified:"),
+    "assistente": (pagina_assistente, "Assistente IA", ":material/smart_toy:"),
+    "usuarios":   (pagina_usuarios, "Usuários", ":material/group:"),
+    "conta":      (pagina_conta, "Minha conta", ":material/account_circle:"),
 }
 
 

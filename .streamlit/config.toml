@@ -1,13 +1,24 @@
-# Configuracao do app (app/miravec_app.py). Rode o app a partir da pasta do projeto.
+# Configuracao do app (streamlit_app.py). Rode o app a partir da pasta do projeto.
 [client]
 toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
 
+# Tema escuro com a paleta do app HTML (web/app_template.html, docs/acessibilidade.md):
+# fundo #121614, texto #e8ebe6, azul da EDL #3987e5. Fontes: Public Sans e IBM Plex Mono.
 [theme]
-base = "light"
-primaryColor = "#2A78D6"
-textColor = "#1B2420"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F5F2"
+base = "dark"
+primaryColor = "#3987E5"
+backgroundColor = "#121614"
+secondaryBackgroundColor = "#1E2320"
+textColor = "#E8EBE6"
+borderColor = "#2E3430"
+linkColor = "#6DA7EC"
+font = "Public Sans:https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#1A1A19"
+secondaryBackgroundColor = "#232825"
+borderColor = "#2E3430"
