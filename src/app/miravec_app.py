@@ -450,7 +450,8 @@ def _banco_assistente_sqlite(perfil: str, ds: str | None, bairros: tuple[str, ..
 
 def _obter_banco_assistente(u: auth.Usuario, fonte_escolhida: str):
     if u.perfil == "gestor" and fonte_escolhida == "Banco Neon (PostgreSQL)":
-        url_neon = os.environ.get("NEON") or os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED")
+        # só o papel de leitura: a URL do DATABASE_URL escreve no banco e lê as senhas
+        url_neon = os.environ.get("NEON_LEITURA")
         if url_neon:
             return BancoComLimite(url_neon, limite=50)
     return _banco_assistente_sqlite(u.perfil, u.ds, u.bairros)
@@ -465,7 +466,7 @@ def pagina_assistente() -> None:
     )
 
     fonte_escolhida = "Banco analítico MIRAVEC (SQLite)"
-    url_neon = os.environ.get("NEON") or os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED")
+    url_neon = os.environ.get("NEON_LEITURA")
     if u.perfil == "gestor" and url_neon:
         opcoes = ["Banco analítico MIRAVEC (SQLite)", "Banco Neon (PostgreSQL)"]
         padrao = 0 if dados.BANCO_PIPELINE.exists() else 1

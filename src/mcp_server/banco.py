@@ -1,4 +1,17 @@
-"""Acesso somente leitura aos bancos do MIRAVEC (Aula 11: BancoNeon e BancoComLimite)."""
+"""Acesso somente leitura aos bancos do MIRAVEC (Aula 11: BancoNeon e BancoComLimite).
+
+O SQL que chega aqui é escrito por quem usa o app ou pela IA, então a leitura é garantida
+pelo banco, não pelo texto do SQL:
+
+  * SQLite: um autorizador (`sqlite3.set_authorizer`) só deixa ler. ATTACH, PRAGMA (fora
+    table_info), VACUUM INTO, escrita e as tabelas de login são recusados pelo próprio SQLite.
+  * Neon: cada consulta vai como comando preparado, que o Postgres recusa se trouxer mais de
+    um comando (fecha o `SET TRANSACTION READ WRITE; DELETE ...`), numa transação somente
+    leitura e com tempo máximo.
+  * Neon: só com um papel de leitura (NEON_LEITURA). Antes de usar a URL, confere no banco que
+    o papel não altera tabela nenhuma nem lê as de login; se puder, recusa a conexão. O papel
+    se cria com o SQL de docs/mcp-agente.md.
+"""
 
 import re
 import sqlite3
@@ -6,13 +19,23 @@ from pathlib import Path
 
 import pandas as pd
 
-# Tabelas de autenticação nunca ficam visíveis para a IA
+# Tabelas de autenticação: nunca chegam à IA nem ao SQL livre do app
 TABELAS_RESTRITAS = {"miravec_usuarios", "miravec_acessos"}
 
 TABELAS_RECORTE = (
     "leituras", "cobertura", "pontos_edl", "indices_ciclo_ds", "indices_bairro",
     "prioridade_bairros", "pontos_mapa", "grade_calor", "pendencias_leituras", "contexto_bairro",
 )
+
+TEMPO_MAXIMO_NEON = "15s"   # por consulta
+
+_SQLITE_RECURSIVE = getattr(sqlite3, "SQLITE_RECURSIVE", 33)
+_PRAGMAS_LIVRES = {"table_info"}   # usado por descrever_tabela
+_PAPEIS_CONFERIDOS = set()          # URLs do Neon já conferidas neste processo
+
+
+class PapelInseguro(RuntimeError):
+    """O papel do Neon pode escrever ou ler as tabelas de login: não serve para a IA."""
 
 
 def _montar_esquema(banco):
@@ -24,33 +47,90 @@ def _montar_esquema(banco):
     return texto
 
 
+def _autorizador_leitura(acao, arg1, arg2, banco, origem):
+    """O SQLite chama esta função para cada operação de cada comando; só a leitura passa."""
+    if acao == sqlite3.SQLITE_READ:
+        return sqlite3.SQLITE_DENY if arg1 in TABELAS_RESTRITAS else sqlite3.SQLITE_OK
+    if acao in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, _SQLITE_RECURSIVE):
+        return sqlite3.SQLITE_OK
+    if acao == sqlite3.SQLITE_PRAGMA and (arg1 or "").lower() in _PRAGMAS_LIVRES:
+        return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY   # ATTACH, outros PRAGMA, VACUUM INTO, INSERT, CREATE, BEGIN...
+
+
+def _travar_sqlite(conexao):
+    conexao.execute("PRAGMA query_only = ON")
+    conexao.set_authorizer(_autorizador_leitura)
+    return conexao
+
+
 class BancoNeon:
-    """Conexão somente leitura ao PostgreSQL na nuvem (Neon)."""
+    """Conexão somente leitura ao PostgreSQL na nuvem (Neon), com um papel só de leitura."""
 
     dialeto = "PostgreSQL"
 
-    def __init__(self, url_conexao):
+    def __init__(self, url_conexao, conferir_papel=True):
         # psycopg espera postgresql:// (sem +psycopg do SQLAlchemy)
         self.url_conexao = re.sub(r"^postgres(ql)?(\+[a-z0-9]+)?://", "postgresql://", url_conexao.strip())
+        if conferir_papel:
+            self.conferir_papel()
 
     def _conectar(self):
         import psycopg
 
         conexao = psycopg.connect(self.url_conexao, connect_timeout=15)
-        # Modo somente leitura: o banco recusa INSERT, UPDATE, DELETE e DROP
+        # Transação somente leitura: o banco recusa INSERT, UPDATE, DELETE e DROP
         conexao.read_only = True
         return conexao
 
-    def consultar(self, sql):
-        """Executa um SELECT e devolve uma lista de dicionários."""
+    def _executar(self, sql, params=None):
+        """Um comando só, preparado, numa transação somente leitura e com tempo máximo.
+
+        prepare=True manda o SQL pelo protocolo estendido do Postgres, que recusa mais de um
+        comando no mesmo texto; sem isso, `SET TRANSACTION READ WRITE; DELETE ...` passaria.
+        """
         with self._conectar() as conexao:
             with conexao.cursor() as cursor:
-                cursor.execute(sql)
+                cursor.execute(f"SET LOCAL statement_timeout = '{TEMPO_MAXIMO_NEON}'")
+                cursor.execute(sql, params, prepare=True)
                 if cursor.description is None:
                     return []
                 colunas = [coluna[0] for coluna in cursor.description]
                 linhas = cursor.fetchall()
         return [dict(zip(colunas, linha)) for linha in linhas]
+
+    def conferir_papel(self):
+        """Recusa a URL se o papel puder alterar alguma tabela ou ler as tabelas de login."""
+        if self.url_conexao in _PAPEIS_CONFERIDOS:
+            return
+        superusuario = self._executar("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+        privilegios = self._executar("""
+            SELECT c.relname AS tabela,
+                   has_table_privilege(c.oid, 'SELECT') AS le,
+                   has_table_privilege(c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE') AS altera
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
+        """)
+        problemas = []
+        if superusuario and superusuario[0]["rolsuper"]:
+            problemas.append("é superusuário")
+        altera = sorted(p["tabela"] for p in privilegios if p["altera"])
+        if altera:
+            problemas.append(f"pode alterar {len(altera)} tabela(s), por exemplo {', '.join(altera[:3])}")
+        restritas = sorted(p["tabela"] for p in privilegios if p["le"] and p["tabela"] in TABELAS_RESTRITAS)
+        if restritas:
+            problemas.append(f"pode ler {', '.join(restritas)}")
+        if problemas:
+            raise PapelInseguro(
+                "O papel desta conexão " + "; ".join(problemas) + ". Para a IA e o SQL livre, use um "
+                "papel só de leitura em NEON_LEITURA (SQL para criar em docs/mcp-agente.md).")
+        _PAPEIS_CONFERIDOS.add(self.url_conexao)
+
+    def consultar(self, sql):
+        """Executa um SELECT e devolve uma lista de dicionários."""
+        return self._executar(sql)
 
     def listar_tabelas(self):
         """Retorna o nome das tabelas do schema public (sem tabelas de senha/acesso)."""
@@ -60,25 +140,23 @@ class BancoNeon:
             WHERE table_schema = 'public'
             ORDER BY table_name
         """
-        return [linha["table_name"] for linha in BancoNeon.consultar(self, sql)
+        return [linha["table_name"] for linha in self._executar(sql)
                 if linha["table_name"] not in TABELAS_RESTRITAS]
 
     def descrever_tabela(self, tabela):
         """Retorna as colunas e os tipos de uma tabela usando %s contra SQL Injection."""
         if tabela in TABELAS_RESTRITAS:
             raise ValueError(f"Tabela '{tabela}' não está disponível.")
-        with self._conectar() as conexao:
-            with conexao.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT column_name, data_type
-                    FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = %s
-                    ORDER BY ordinal_position
-                    """,
-                    (tabela,),
-                )
-                return [{"coluna": c, "tipo": t} for c, t in cursor.fetchall()]
+        linhas = self._executar(
+            """
+            SELECT column_name, data_type
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = %s
+            ORDER BY ordinal_position
+            """,
+            (tabela,),
+        )
+        return [{"coluna": l["column_name"], "tipo": l["data_type"]} for l in linhas]
 
     def esquema_completo(self):
         """Monta o texto com todas as tabelas e colunas enviado ao assistente."""
@@ -88,8 +166,8 @@ class BancoNeon:
 class BancoComLimite(BancoNeon):
     """Herda de BancoNeon e limita o máximo de linhas devolvidas em consultar()."""
 
-    def __init__(self, url_conexao, limite=50):
-        super().__init__(url_conexao)
+    def __init__(self, url_conexao, limite=50, conferir_papel=True):
+        super().__init__(url_conexao, conferir_papel=conferir_papel)
         self.limite = limite
 
     def consultar(self, sql):
@@ -111,9 +189,7 @@ class BancoSQLite:
 
     def _conectar(self):
         uri = f"file:{self.caminho.resolve().as_posix()}?mode=ro"
-        conexao = sqlite3.connect(uri, uri=True)
-        conexao.execute("PRAGMA query_only = ON")
-        return conexao
+        return _travar_sqlite(sqlite3.connect(uri, uri=True))
 
     def consultar(self, sql):
         with self._conectar() as conexao:
@@ -170,7 +246,9 @@ class BancoRecortadoSQLite:
                 )
             self._con = sqlite3.connect(":memory:", check_same_thread=False)
             self._carregar_recorte()
-            self._con.execute("PRAGMA query_only = ON")
+            # Depois da carga, só leitura: sem ATTACH o recorte não alcança o banco inteiro, e
+            # sem escrita ninguém altera esta cópia, que o app compartilha entre usuários
+            _travar_sqlite(self._con)
 
     def _carregar_recorte(self):
         uri = f"file:{self.caminho.resolve().as_posix()}?mode=ro"

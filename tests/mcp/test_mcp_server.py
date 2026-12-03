@@ -71,10 +71,42 @@ class _ClienteFakeOpenAI:
 def test_sqlite_somente_leitura_recusa_delete_e_oculta_usuarios(sqlite_teste):
     db = BancoSQLite(sqlite_teste)
     assert "miravec_usuarios" not in db.listar_tabelas()
-    with pytest.raises(sqlite3.OperationalError):
+    with pytest.raises(sqlite3.DatabaseError):
         db.consultar("DELETE FROM leituras")
-    with pytest.raises(sqlite3.OperationalError):
+    with pytest.raises(sqlite3.DatabaseError):
         db.consultar("DROP TABLE leituras")
+
+
+def test_sqlite_recusa_attach_pragma_vacuum_e_tabelas_de_login(sqlite_teste, tmp_path):
+    db = BancoSQLite(sqlite_teste)
+    copia = tmp_path / "copia.sqlite"
+    for sql in (f"ATTACH DATABASE '{sqlite_teste}' AS tudo",
+                "PRAGMA query_only = OFF",
+                f"VACUUM INTO '{copia}'",
+                "SELECT * FROM miravec_usuarios",
+                "SELECT COUNT(*) AS n FROM miravec_usuarios"):
+        with pytest.raises(sqlite3.DatabaseError):
+            db.consultar(sql)
+    assert not copia.exists()
+    assert [c["coluna"] for c in db.descrever_tabela("leituras")][:2] == ["ano", "ciclo"]
+    assert db.consultar("SELECT COUNT(*) AS n FROM leituras") == [{"n": 4}]
+
+
+def test_recorte_do_agente_nao_escapa_nem_altera_a_copia(sqlite_teste):
+    agente_bv = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+    db = BancoRecortadoSQLite(sqlite_teste, agente_bv)
+    try:
+        for sql in (f"ATTACH DATABASE '{sqlite_teste}' AS tudo",
+                    "PRAGMA query_only = OFF",
+                    "DELETE FROM leituras",
+                    "CREATE TEMP TABLE t (a)"):
+            with pytest.raises(sqlite3.DatabaseError):
+                db.consultar(sql)
+        linhas = db.consultar("SELECT * FROM leituras")
+        assert len(linhas) == 2 and {r["bairro"] for r in linhas} == {"BOA VIAGEM"}
+        assert [c["coluna"] for c in db.descrever_tabela("leituras")][0] == "ano"
+    finally:
+        db.fechar()
 
 
 def test_banco_com_limite_respeita_teto(sqlite_teste):
@@ -98,7 +130,7 @@ def test_banco_recortado_isola_gerente_e_agente(sqlite_teste):
     try:
         assert {r["ds"] for r in db_gerente.consultar("SELECT * FROM leituras")} == {"VI"}
         assert {r["bairro"] for r in db_gerente.consultar("SELECT * FROM indices_bairro")} == {"BOA VIAGEM", "PINA"}
-        with pytest.raises(sqlite3.OperationalError):
+        with pytest.raises(sqlite3.DatabaseError):
             db_gerente.consultar("DELETE FROM leituras")
     finally:
         db_gerente.fechar()
