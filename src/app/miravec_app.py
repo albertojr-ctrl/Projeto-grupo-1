@@ -172,6 +172,21 @@ def pagina_visao() -> None:
             "Quem se move é o IDO. É um achado que vale para a GEVACZ independente deste projeto."
         )
 
+    b = dados.indices_por_bairro(u)
+    if len(b) > 1:
+        st.subheader("Onde o IDO está mais alto")
+        topo = b.head(15)
+        gb = alt.Chart(topo).mark_bar(color="#2A78D6").encode(
+            x=alt.X("ido:Q", title="IDO — ovos por armadilha positiva"),
+            y=alt.Y("bairro:N", title=None, sort=list(topo.bairro)),
+            tooltip=[alt.Tooltip("bairro:N", title="Bairro"), alt.Tooltip("ds:N", title="DS"),
+                     alt.Tooltip("ido:Q", format=".0f", title="IDO"),
+                     alt.Tooltip("ipo:Q", format=".1f", title="IPO %"),
+                     alt.Tooltip("examinadas:Q", format=",.0f", title="Leituras")])
+        st.altair_chart(gb.properties(height=min(26 * len(topo) + 30, 440)), use_container_width=True)
+        st.caption(f"Os 15 bairros de maior densidade de ovos entre os {len(b)} do seu recorte, "
+                   "somando todo o período. A lista completa está em **Onde instalar**.")
+
     st.caption("No menu: o **Mapa** mostra onde estão os pontos quentes; **Onde instalar** dá a lista "
                "de bairros; **Contexto** cruza o IDO com casos de dengue, chuva e população.")
 
@@ -797,13 +812,145 @@ def pagina_qualidade() -> None:
                            d.to_csv(index=False).encode("utf-8-sig"),
                            "dicionario_de_dados.csv", "text/csv")
 
+    fp = dados.impressao_digital()
+    if len(fp):
+        st.subheader("Impressão digital da rodada")
+        dado = fp[fp.tipo == "dado"]
+        codigo = fp[fp.tipo == "codigo"]
+        st.caption(
+            f"O pipeline guarda o sha256 de cada arquivo que leu ({len(dado)} planilhas e "
+            f"arquivos de apoio) e de cada script que executou ({len(codigo)}). "
+            "Quem avaliar pode rodar de novo e conferir que chegou ao mesmo resultado: "
+            "mesma entrada, mesmo código, mesmo número."
+        )
+        v = fp.assign(**{"Arquivo": fp.arquivo, "O que é": fp.tipo.map(
+                             {"dado": "dado de entrada", "codigo": "código do pipeline"}),
+                         "Tamanho": fp.bytes.map(lambda b: f"{b/1024:,.0f} KB".replace(",", ".")),
+                         "sha256": fp.sha256.str.slice(0, 16) + "…"})
+        st.dataframe(v[["Arquivo", "O que é", "Tamanho", "sha256"]], hide_index=True,
+                     use_container_width=True, height=280)
+        st.download_button("Baixar as impressões digitais (CSV)",
+                           fp.to_csv(index=False).encode("utf-8-sig"),
+                           "impressao_digital.csv", "text/csv")
+
+
+def pagina_distancia() -> None:
+    import altair as alt
+
+    u = st.session_state.usuario
+    st.header("Distância e ovos")
+    st.caption(f"Recorte: {u.area} · cada armadilha classificada pela distância até a EDL mais próxima")
+
+    d = dados.por_faixa_de_distancia(u)
+    if d.empty:
+        st.info("Sem armadilhas com distância calculada no seu recorte.")
+        return
+
+    st.subheader("O IPO não distingue estar perto de estar longe")
+    base = alt.Chart(d).encode(y=alt.Y("faixa:N", title=None, sort=list(d.faixa)))
+    g_ipo = base.mark_point(size=180, filled=True, color="#C04C1B").encode(
+        x=alt.X("ipo:Q", title="IPO — % de armadilhas com ovo",
+                scale=alt.Scale(domain=[90, 100], nice=False, zero=False)),
+        tooltip=[alt.Tooltip("faixa:N", title="Faixa"), alt.Tooltip("ipo:Q", format=".1f", title="IPO %"),
+                 alt.Tooltip("armadilhas:Q", title="Armadilhas")])
+    g_ido = base.mark_bar(color="#2A78D6").encode(
+        x=alt.X("ido:Q", title="IDO — ovos por armadilha positiva"),
+        tooltip=[alt.Tooltip("faixa:N", title="Faixa"), alt.Tooltip("ido:Q", format=".0f", title="IDO"),
+                 alt.Tooltip("armadilhas:Q", title="Armadilhas")])
+    st.altair_chart(
+        alt.vconcat(g_ipo.properties(height=150, title="IPO — eixo de 90 a 100%, para mostrar o quanto ele não varia"),
+                    g_ido.properties(height=150, title="IDO")),
+        use_container_width=True)
+
+    faixas = list(d.faixa)
+    variacao = d.ipo.max() - d.ipo.min()
+    st.warning(
+        f"Entre a faixa mais próxima e a mais distante, o IPO varia **{variacao:.1f} ponto percentual**. "
+        "Praticamente toda armadilha do Recife tem ovo, então o índice está no teto e **não serve "
+        "para decidir onde agir**. Quem discrimina é o IDO."
+    )
+    if len(d) > 1 and d.iloc[-1].ido < d.iloc[0].ido:
+        st.info(
+            f"Repare que o IDO é **menor** na faixa mais distante ({d.iloc[-1].ido:.0f}) do que na mais "
+            f"próxima ({d.iloc[0].ido:.0f}). Isso não quer dizer que a EDL piora a situação: as estações "
+            "foram instaladas justamente onde a infestação já era maior. É viés de seleção, e é por isso "
+            "que a medição de eficácia usa grupo de controle em vez de comparar faixas."
+        )
+
+    t = d.assign(**{"Faixa": d.faixa, "Armadilhas": d.armadilhas,
+                    "Leituras examinadas": d.examinadas,
+                    "IPO %": d.ipo.round(1), "IDO": d.ido.round(0)})
+    st.dataframe(t[["Faixa", "Armadilhas", "Leituras examinadas", "IPO %", "IDO"]],
+                 hide_index=True, use_container_width=True)
+
+    o = dados.distribuicao_de_ovos(u)
+    if len(o):
+        st.subheader("Quantos ovos tem uma palheta positiva")
+        g = alt.Chart(o).mark_bar(color="#2A78D6").encode(
+            x=alt.X("faixa:N", title="Ovos na leitura", sort=list(o.faixa)),
+            y=alt.Y("leituras:Q", title="Leituras positivas"),
+            tooltip=[alt.Tooltip("faixa:N", title="Faixa"),
+                     alt.Tooltip("leituras:Q", format=",.0f", title="Leituras"),
+                     alt.Tooltip("pct:Q", format=".1f", title="% do total")])
+        st.altair_chart(g.properties(height=220), use_container_width=True)
+        acima = o[o.faixa.astype(str).isin(["501 a 1.000", "mais de 1.000"])].leituras.sum()
+        st.caption(
+            f"De {o.leituras.sum():,.0f} leituras positivas, {acima:,.0f} passam de 500 ovos "
+            f"({100 * acima / o.leituras.sum():.1f}%). A maior parte da infestação está espalhada em "
+            "muitas armadilhas de contagem média, não concentrada em poucos focos enormes."
+            .replace(",", ".")
+        )
+
+
+def pagina_cadastro() -> None:
+    u = st.session_state.usuario
+    st.header("Cadastro de EDLs")
+    st.caption(f"Recorte: {u.area} · locais com estação disseminadora de larvicida")
+
+    d = dados.cadastro_edl(u)
+    if d.empty:
+        st.info("Nenhuma estação no seu recorte.")
+        return
+
+    ativas = d[d.status.astype(str).str.lower() == "ativa"]
+    c = st.columns(3)
+    c[0].metric("Locais cadastrados", num(len(d)))
+    c[1].metric("Locais com estação ativa", num(len(ativas)))
+    c[2].metric("Estações ativas", num(int(ativas.qt_edl.fillna(0).sum())))
+
+    busca = st.text_input("Buscar por nome, bairro ou código", placeholder="BOA VIAGEM, SAMU, DS1-001...")
+    if busca.strip():
+        alvo = busca.strip().upper()
+        m = (d.nome_pe.fillna("").str.upper().str.contains(alvo, regex=False)
+             | d.bairro.fillna("").str.upper().str.contains(alvo, regex=False)
+             | d.id_edl.fillna("").str.upper().str.contains(alvo, regex=False))
+        d = d[m]
+        st.caption(f"{len(d)} local(is) encontrado(s).")
+
+    t = d.assign(**{"Código": d.id_edl, "DS": d.ds, "Bairro": d.bairro,
+                    "Local": d.nome_pe, "Tipo": d.tipo_pe,
+                    "Estações": d.qt_edl, "Situação": d.status,
+                    "Instalação": d.data_instalacao, "Origem da coordenada": d.coord_fonte})
+    st.dataframe(t[["Código", "DS", "Bairro", "Local", "Tipo", "Estações",
+                    "Situação", "Instalação", "Origem da coordenada"]],
+                 hide_index=True, use_container_width=True)
+    st.download_button("Baixar o cadastro (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
+                       "cadastro_edl.csv", "text/csv")
+    st.caption(
+        "O **logradouro não aparece aqui nem no arquivo baixado**, de propósito: o app pode ser "
+        "publicado numa URL aberta, e endereço de imóvel é dado que não deve sair da GEVACZ. "
+        "A coluna existe no banco interno, para quem precisa ir a campo."
+    )
+
 PAGINAS = {
     "visao":      (pagina_visao, "Visão geral", "📍"),
     "area":       (pagina_area, "Minha área", "📍"),
     "mapa":       (pagina_mapa, "Mapa", "🗺️"),
     "contexto":   (pagina_contexto, "Contexto", "🌧️"),
     "instalar":   (pagina_instalar, "Onde instalar", "🎯"),
+    "distancia":  (pagina_distancia, "Distância e ovos", "📏"),
     "eficacia":   (pagina_eficacia, "Eficácia das EDLs", "🧪"),
+    "cadastro":   (pagina_cadastro, "Cadastro de EDLs", "📋"),
     "pendencias": (pagina_pendencias, "Conferir na origem", "✅"),
     "qualidade":  (pagina_qualidade, "Qualidade dos dados", "🔍"),
     "assistente": (pagina_assistente, "Assistente IA", "🤖"),

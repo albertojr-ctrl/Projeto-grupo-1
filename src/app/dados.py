@@ -338,3 +338,87 @@ def dicionario() -> pd.DataFrame:
     if not _tem_tabela("catalogo"):
         return pd.DataFrame()
     return _ler("SELECT camada, tabela, grao, descricao, linhas FROM catalogo ORDER BY camada, tabela")
+
+
+# --------------------------------------------- distancia, cadastro e bairros
+
+FAIXAS_SQL = """CASE WHEN dist_edl_m <= 250 THEN '1. até 250 m'
+                     WHEN dist_edl_m <= 500 THEN '2. de 250 a 500 m'
+                     WHEN dist_edl_m <= 1000 THEN '3. de 500 m a 1 km'
+                     ELSE '4. mais de 1 km' END"""
+
+
+def por_faixa_de_distancia(u: Usuario) -> pd.DataFrame:
+    """IPO e IDO por faixa de distancia ate a EDL mais proxima.
+
+    E a conta que mostra que o IPO esta saturado: ele quase nao muda entre
+    estar colado numa estacao e estar a mais de um quilometro.
+    """
+    df = _ler(f"""
+        WITH faixa AS (
+          SELECT id_ovt, ds, bairro, {FAIXAS_SQL} AS faixa
+          FROM cobertura WHERE dist_edl_m IS NOT NULL)
+        SELECT f.faixa, f.ds, f.bairro, f.id_ovt,
+               SUM(l.examinada) AS examinadas,
+               SUM(l.positiva)  AS positivas,
+               SUM(CASE WHEN l.positiva = 1 THEN l.n_ovos ELSE 0 END) AS ovos
+        FROM faixa f JOIN leituras l ON l.id_ovt = f.id_ovt
+        GROUP BY f.faixa, f.ds, f.bairro, f.id_ovt""")
+    df = recortar(df, u)
+    if df.empty:
+        return df
+    g = (df.groupby("faixa", as_index=False)
+           .agg(armadilhas=("id_ovt", "nunique"), examinadas=("examinadas", "sum"),
+                positivas=("positivas", "sum"), ovos=("ovos", "sum")))
+    g = g[g.examinadas > 0]
+    g["ipo"] = 100 * g.positivas / g.examinadas
+    g["ido"] = g.ovos / g.positivas.where(g.positivas > 0)
+    return g.sort_values("faixa")
+
+
+def distribuicao_de_ovos(u: Usuario) -> pd.DataFrame:
+    """Quantas leituras positivas caem em cada faixa de contagem de ovos."""
+    df = _ler("""SELECT ds, bairro, n_ovos FROM leituras
+                 WHERE positiva = 1 AND n_ovos IS NOT NULL""")
+    df = recortar(df, u)
+    if df.empty:
+        return df
+    cortes = [0, 10, 50, 100, 250, 500, 1000, float("inf")]
+    nomes = ["1 a 10", "11 a 50", "51 a 100", "101 a 250",
+             "251 a 500", "501 a 1.000", "mais de 1.000"]
+    df = df.assign(faixa=pd.cut(df.n_ovos, bins=cortes, labels=nomes, right=True))
+    g = df.groupby("faixa", as_index=False, observed=False).size()
+    g = g.rename(columns={"size": "leituras"})
+    g["pct"] = 100 * g.leituras / g.leituras.sum()
+    return g
+
+
+def cadastro_edl(u: Usuario) -> pd.DataFrame:
+    """Os locais com estacao instalada. SEM o logradouro, de proposito:
+    o app pode ir para uma URL publica e endereco de imovel nao vai junto."""
+    df = _ler("""SELECT id_edl, ds, bairro, nome_pe, tipo_pe, qt_edl,
+                        status, data_instalacao, coord_fonte, lat, lon
+                 FROM pontos_edl ORDER BY ds, bairro, nome_pe""")
+    return recortar(df, u)
+
+
+def indices_por_bairro(u: Usuario) -> pd.DataFrame:
+    """IPO e IDO por bairro. O indices_bairro nao tem ds, entao o distrito
+    vem da cobertura, que e quem sabe a que DS cada bairro pertence."""
+    df = _ler("""SELECT b.bairro, b.examinadas, b.positivas, b.ovos, b.ipo, b.ido,
+                        (SELECT c.ds FROM cobertura c
+                          WHERE UPPER(c.bairro) = UPPER(b.bairro) LIMIT 1) AS ds
+                 FROM indices_bairro b WHERE b.examinadas > 0""")
+    return recortar(df, u).sort_values("ido", ascending=False)
+
+
+def impressao_digital() -> pd.DataFrame:
+    """O sha256 de cada arquivo lido e de cada script executado na ultima rodada.
+    E o que permite a quem avalia repetir o pipeline e conferir que chegou no
+    mesmo lugar: mesma entrada, mesmo codigo, mesmo resultado."""
+    if not tem_tabela("fontes"):
+        return pd.DataFrame()
+    return _ler("""SELECT arquivo, tipo, bytes, sha256
+                   FROM fontes
+                   WHERE id_execucao = (SELECT max(id_execucao) FROM fontes)
+                   ORDER BY tipo DESC, arquivo""")

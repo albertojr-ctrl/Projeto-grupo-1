@@ -192,9 +192,9 @@ def listar_usuarios(banco: Armazenamento) -> list[dict]:
 # --- O que cada perfil pode ver ------------------------------------------------
 
 PAGINAS_POR_PERFIL = {
-    "gestor":     ["visao", "mapa", "instalar", "eficacia", "contexto", "pendencias", "qualidade", "assistente", "usuarios", "conta"],
-    "gerente_ds": ["visao", "mapa", "instalar", "eficacia", "contexto", "pendencias", "qualidade", "assistente", "conta"],
-    "agente":     ["area", "mapa", "pendencias", "assistente", "conta"],
+    "gestor":     ["visao", "mapa", "distancia", "instalar", "eficacia", "cadastro", "contexto", "pendencias", "qualidade", "assistente", "usuarios", "conta"],
+    "gerente_ds": ["visao", "mapa", "distancia", "instalar", "eficacia", "cadastro", "contexto", "pendencias", "qualidade", "assistente", "conta"],
+    "agente":     ["area", "mapa", "cadastro", "pendencias", "assistente", "conta"],
 }
 
 
