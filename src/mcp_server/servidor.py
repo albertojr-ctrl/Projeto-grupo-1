@@ -20,7 +20,7 @@ except ImportError:
 RAIZ = Path(__file__).resolve().parents[2]
 BANCO_SQLITE_PADRAO = RAIZ / "data" / "processed" / "miravec.sqlite"
 
-# 1) Lê as variáveis do .env.local / .env (NEON ou DATABASE_URL, DEEPSEEK_API_KEY, MODELO)
+# 1) Lê as variáveis do .env.local / .env (NEON_LEITURA, DEEPSEEK_API_KEY, MODELO)
 for _arq in (RAIZ / ".env.local", RAIZ / ".env"):
     if _arq.exists():
         load_dotenv(_arq, override=False)

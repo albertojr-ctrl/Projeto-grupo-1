@@ -1,6 +1,6 @@
 # Servidor MCP e Assistente IA do MIRAVEC
 
-Seguindo a **Aula 11** (*FastMCP + Neon/PostgreSQL + SDK compatível com OpenAI*), o MIRAVEC expõe seus dados por meio de um servidor MCP em [`src/mcp_server/`](../src/mcp_server/) usando **DeepSeek** (`deepseek-v4.1-flash-1017`) como modelo padrão, integrado ao dashboard Streamlit na página **Assistente IA**.
+Seguindo a **Aula 11** (*FastMCP + Neon/PostgreSQL*), o MIRAVEC expõe seus dados por meio de um servidor MCP em [`src/mcp_server/`](../src/mcp_server/) usando a API da **DeepSeek** (`deepseek-v4.1-flash-1017`) como modelo padrão, integrado ao dashboard Streamlit na página **Assistente IA**.
 
 ## Estrutura (espelhando a Aula 11)
 
@@ -8,9 +8,9 @@ Seguindo a **Aula 11** (*FastMCP + Neon/PostgreSQL + SDK compatível com OpenAI*
   - `BancoNeon`: conecta ao PostgreSQL (Neon) só com um papel de leitura (`NEON_LEITURA`), cada consulta como comando preparado numa transação somente leitura, com 15 s no máximo.
   - `BancoComLimite(BancoNeon)`: herança + polimorfismo que limita `consultar()` a no máximo `limite` linhas (padrão `50`).
   - `BancoSQLite`, `BancoSQLiteComLimite` e `BancoRecortadoSQLite`: mesma interface sobre `data/processed/miravec.sqlite` (`?mode=ro`, `PRAGMA query_only = ON` e um autorizador que só deixa ler) com isolamento por perfil (`gerente_ds` e `agente`) no dashboard.
-- **`src/mcp_server/assistente.py`** — Classe `AssistenteGPT`:
-  - Composição com `OpenAI(api_key=..., base_url="https://api.deepseek.com")`.
-  - Modelo padrão `deepseek-v4.1-flash-1017` (configurável via `MODELO` no `.env.local`).
+- **`src/mcp_server/assistente.py`** — Classe `AssistenteDeepSeek`:
+  - Chama a API REST da DeepSeek (`POST /chat/completions`) direto, com a biblioteca padrão do Python (`urllib`), sem o SDK da OpenAI.
+  - Modelo padrão `deepseek-v4.1-flash-1017` (configurável via `MODELO` no `.env.local`); endereço da API em `DEEPSEEK_BASE_URL` ou `LLM_BASE_URL` (padrão `https://api.deepseek.com`).
   - Métodos da Aula 11: `perguntar()`, `gerar_sql()` e `explicar_resultado()`.
 - **`src/mcp_server/servidor.py`** — Servidor `FastMCP` com 5 ferramentas `@mcp.tool`:
   1. `listar_tabelas() -> list[str]`
@@ -32,7 +32,7 @@ LLM_BASE_URL="https://api.deepseek.com"
 MODELO="deepseek-v4.1-flash-1017"
 ```
 
-*(Também aceita `GPT` / `OPENAI_API_KEY` caso queira trocar de provedor.)*
+*(A chave também pode ficar em `DEEPSEEK`. Se `DEEPSEEK_BASE_URL` e `LLM_BASE_URL` estiverem definidas, vale a primeira.)*
 
 ## Neon: criar o papel de leitura
 

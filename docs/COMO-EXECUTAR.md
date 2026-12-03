@@ -114,7 +114,7 @@ python main.py --forcar
 
 ## Parte 3. Banco Neon e ETL Bronze → Silver (Engenharia de Dados)
 
-Copie `.env.example` para `.env.local` na raiz do projeto e preencha suas credenciais (`DATABASE_URL`, `MONGODB_uri`, `GPT` — nunca faça commit do `.env.local`).
+Copie `.env.example` para `.env.local` na raiz do projeto e preencha suas credenciais (`DATABASE_URL`, `MONGODB_uri`, `DEEPSEEK_API_KEY` — nunca faça commit do `.env.local`).
 
 ### 3A. Camada 1 — ETL Bronze (MongoDB) → PySpark → Silver (Neon)
 
@@ -194,9 +194,9 @@ Contas de demonstração criadas pelo `--demo`:
 
 ---
 
-## Parte 5. Servidor MCP (FastMCP + GPT)
+## Parte 5. Servidor MCP (FastMCP + DeepSeek)
 
-O servidor MCP expõe 5 ferramentas `@mcp.tool` em modo **somente leitura** sobre o Neon ou `data/processed/miravec.sqlite` (detalhes em `docs/mcp-agente.md`):
+O servidor MCP expõe 5 ferramentas `@mcp.tool` em modo **somente leitura** sobre o Neon (só com o papel de leitura, `NEON_LEITURA`) ou `data/processed/miravec.sqlite` (detalhes em `docs/mcp-agente.md`):
 
 ```bash
 python src/mcp_server/servidor.py                          # transporte stdio
