@@ -1,4 +1,4 @@
-# O app com login (`app/`)
+# O app com login (`src/app/`)
 
 O produto que a GEVACZ usa. Cada pessoa entra com e-mail e senha e vê só as tarefas do seu
 perfil, no seu recorte do território. Feito em Python com Streamlit: a página roda no
@@ -6,11 +6,11 @@ servidor, então o navegador de um agente nunca recebe dados de outro distrito.
 
 ```bash
 pip install -r requirements.txt
-python app/criar_usuarios.py --demo        # ou --gestor email "Nome"
-streamlit run app/miravec_app.py           # rodar da raiz do projeto
+python src/app/criar_usuarios.py --demo    # ou --gestor email "Nome"
+streamlit run streamlit_app.py             # rodar da raiz do projeto
 ```
 
-No Windows, `abrir_app.bat` faz os três passos.
+No Windows, `scripts/abrir_app.bat` faz os três passos.
 
 ---
 
@@ -18,21 +18,22 @@ No Windows, `abrir_app.bat` faz os três passos.
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `app/miravec_app.py` | Telas: login, troca de senha, menu por perfil e as páginas |
-| `app/auth.py` | Senhas, login, bloqueio, perfis e quais páginas cada perfil vê |
-| `app/dados.py` | Lê o resultado do pipeline e aplica o recorte do perfil |
-| `app/armazenamento.py` | Banco do app: Neon (com `.env.local`) ou SQLite local |
-| `app/criar_usuarios.py` | Cria o primeiro gestor ou as contas de demonstração |
+| `src/app/miravec_app.py` | Telas: login, troca de senha, menu por perfil e as páginas |
+| `src/app/auth.py` | Senhas, login, bloqueio, perfis e quais páginas cada perfil vê |
+| `src/app/dados.py` | Lê o resultado do pipeline e aplica o recorte do perfil |
+| `src/app/armazenamento.py` | Banco do app: Neon (com `.env.local`) ou SQLite local |
+| `src/app/criar_usuarios.py` | Cria o primeiro gestor ou as contas de demonstração |
+| `streamlit_app.py` | Ponto de entrada (`streamlit run streamlit_app.py`) |
 | `.streamlit/config.toml` | Tema (paleta do projeto) e barra de ferramentas mínima |
-| `tests/app/test_auth.py` | 12 testes: hash, login, bloqueio, troca de senha, perfis, recorte (inclusive do mapa e do contexto) |
+| `tests/app/test_auth.py` | Hash, login, bloqueio, troca de senha, perfis e recorte (inclusive do mapa, do contexto e da auditoria da página Qualidade) |
 
 ## 2. Perfis
 
 | Perfil (`perfil`) | Recorte | Páginas (`PAGINAS_POR_PERFIL`) |
 |---|---|---|
-| Gestor da GEVACZ (`gestor`) | Recife inteiro | Visão geral, Mapa, Onde instalar, Contexto, Conferir na origem, Usuários, Minha conta |
-| Gerente de distrito (`gerente_ds`) | O seu DS (`ds`) | Visão geral, Mapa, Onde instalar, Contexto, Conferir na origem, Minha conta |
-| Agente de campo (`agente`) | Os seus bairros (`bairros`) | Minha área, Mapa, Conferir na origem, Minha conta |
+| Gestor da GEVACZ (`gestor`) | Recife inteiro | Visão geral, Mapa, Onde instalar, Eficácia das EDLs, Contexto, Conferir na origem, Qualidade dos dados, Assistente IA, Usuários, Minha conta |
+| Gerente de distrito (`gerente_ds`) | O seu DS (`ds`) | Visão geral, Mapa, Onde instalar, Eficácia das EDLs, Contexto, Conferir na origem, Qualidade dos dados, Assistente IA, Minha conta |
+| Agente de campo (`agente`) | Os seus bairros (`bairros`) | Minha área, Mapa, Conferir na origem, Assistente IA, Minha conta |
 
 O menu é montado com `st.navigation` só com as páginas do perfil: uma página que não é do
 perfil não existe para aquela sessão. A página de usuários ainda confere o perfil de novo
@@ -42,18 +43,21 @@ perfil não existe para aquela sessão. A página de usuários ainda confere o p
 
 | Página | O que mostra | De onde vem |
 |---|---|---|
-| **Visão geral** | IDO do último mês completo contra o mesmo mês do ano anterior; pontos quentes sem EDL; pendências abertas; armadilhas sem leitura no último ciclo | `leituras`, `prioridade_bairros`, `pendencias_leituras` + `miravec_conferencias` |
+| **Visão geral** | IDO do último mês completo contra o mesmo mês do ano anterior; pontos quentes sem EDL; pendências abertas; armadilhas sem leitura no último ciclo; IDO e IPO por ciclo, de 2024 a 2026 (o IPO numa escala fixa de 90% a 100%, onde se vê que ele não separa área nenhuma) | `leituras`, `prioridade_bairros`, `pendencias_leituras` + `miravec_conferencias`, `indices_ciclo_ds` |
 | **Mapa** | Armadilhas coloridas pela faixa do IDO (quartis dos últimos 90 dias), EDLs ativas, contorno nos pontos quentes sem EDL; ou o mapa de calor em células de 500 m. Contorno dos bairros por baixo | `pontos_mapa`, `grade_calor`, `mapa/bairros.geojson` |
 | **Onde instalar** | Bairros com pontos quentes sem EDL, em ordem; baixa em CSV | `prioridade_bairros` |
+| **Eficácia das EDLs** | Efeito das EDLs no IDO (diferença em diferenças) com o intervalo de 95%; teste de falsificação por raio; teste placebo; o efeito de cada data de instalação. Sempre do Recife inteiro (ver seção 6) | `eficacia_resumo`, `eficacia_sensibilidade`, `eficacia_placebo`, `eficacia_coortes` |
 | **Contexto** | IDO por semana no recorte, ao lado dos casos de dengue e da chuva do Recife; chuva prevista; correlação por defasagem; bairros com população (armadilhas e EDLs por 10 mil hab.). Aparece vazia até as fontes externas serem baixadas | `leituras`, `contexto_semana`, `contexto_defasagem`, `contexto_bairro`, `clima_dia`, `fontes_externas` |
 | **Minha área** | Cada armadilha dos bairros do agente: último ciclo, situação, ovos, faixa do IDO, se é ponto quente sem EDL, link do mapa; baixa em CSV | `leituras`, `pontos_mapa` |
 | **Conferir na origem** | Pendências do recorte, com a resposta registrada; formulário para responder | `pendencias_leituras`, `miravec_conferencias` |
+| **Qualidade dos dados** | As verificações da última execução do pipeline; quantos valores o tratamento alterou, por tipo, com exemplos (original, tratado e regra) só do recorte; o dicionário das tabelas, que baixa em CSV | `verificacoes`, `auditoria_*`, `catalogo` |
+| **Assistente IA** | Pergunta em português que vira SQL (DeepSeek), só de leitura, sobre uma cópia do recorte do usuário; o gestor pode consultar o Neon pelo papel de leitura. Detalhes em `docs/mcp-agente.md` | `miravec.sqlite`, ou o Neon com `NEON_LEITURA` |
 | **Usuários** | Lista; criar conta com senha provisória; redefinir senha; desativar e reativar | `miravec_usuarios` |
 | **Minha conta** | Dados do usuário e troca de senha | `miravec_usuarios` |
 
 O app **não recalcula índice nenhum**: tudo vem de `data/processed/miravec.sqlite`, gravado
-pelo pipeline (`python -m pipeline`); no máximo soma o que já vem pronto (o IDO do mês e o da
-semana no recorte do usuário). Se o pipeline não rodou, a página avisa.
+pelo pipeline (`python main.py`); no máximo soma o que já vem pronto (o IDO do mês, o da semana
+e o de cada ciclo no recorte do usuário). Se o pipeline não rodou, a página avisa.
 
 O mapa usa `pydeck` (vem com o Streamlit). O fundo de ruas é o do Carto e precisa de
 internet; sem ele, o contorno dos bairros continua orientando.
@@ -93,7 +97,21 @@ importa para o bloqueio).
 
 Uma função só decide o que cada um vê: `dados.recortar(df, usuario)`. Gestor: tudo. Gerente:
 `ds == usuario.ds`. Agente: `bairro ∈ usuario.bairros`. Agente sem bairro: nada. Toda função
-de `dados.py` passa por ela antes de devolver.
+de `dados.py` que devolve dado de armadilha, leitura, EDL ou bairro passa por ela antes de
+devolver.
+
+A auditoria da página Qualidade não tem coluna de bairro. Por isso `dados.auditoria_do_recorte`
+recorta o cadastro de EDL pelo DS e as outras tabelas pelas armadilhas com leitura no recorte.
+Uma armadilha sem nenhuma leitura fica de fora para quem não é gestor, porque não dá para
+saber o distrito dela.
+
+Ficam de fora do recorte, de propósito, só informações do Recife inteiro sem dado de
+armadilha:
+
+- a eficácia das EDLs: são poucas coortes, e recortar por distrito deixaria a comparação sem
+  poder estatístico;
+- as verificações do pipeline;
+- o dicionário de dados.
 
 ## 7. Como estender
 

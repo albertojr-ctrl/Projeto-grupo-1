@@ -745,7 +745,8 @@ def pagina_qualidade() -> None:
     st.header("Qualidade dos dados")
     st.caption(
         "O que o pipeline verificou, o que ele alterou no caminho e o dicionário das tabelas "
-        "que ele produz. Nada aqui é recortado por perfil: são propriedades da base inteira."
+        "que ele produz. As verificações e o dicionário valem para a base inteira; os valores "
+        f"alterados aparecem só do seu recorte ({u.area})."
     )
 
     v = dados.verificacoes()
@@ -762,7 +763,7 @@ def pagina_qualidade() -> None:
         st.caption("Elas rodam a cada execução do pipeline e ficam gravadas no banco, "
                    "então a conferência é refeita toda vez — não é um teste de uma vez só.")
 
-    a = dados.auditoria_resumo()
+    a = dados.auditoria_resumo(u)
     if len(a):
         st.subheader("O que o tratamento alterou")
         st.caption(
@@ -773,11 +774,14 @@ def pagina_qualidade() -> None:
                      use_container_width=True)
         rotulo_para_tabela = dict(zip(a["O que o pipeline alterou"], a["tabela"]))
         escolha = st.selectbox("Ver exemplos de", list(rotulo_para_tabela))
-        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha])
+        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha], u)
         if len(ex):
             st.dataframe(ex, hide_index=True, use_container_width=True)
-            st.caption(f"Primeiras {len(ex)} linhas. A tabela completa está no banco, "
-                       "em `data/processed/miravec.sqlite`.")
+            st.caption(f"Primeiras {len(ex)} linhas do recorte ({u.area})."
+                       + (" A tabela completa está no banco, em `data/processed/miravec.sqlite`."
+                          if u.perfil == "gestor" else ""))
+        else:
+            st.info("Nenhum valor deste tipo foi alterado no seu recorte.")
 
     d = dados.dicionario()
     if len(d):

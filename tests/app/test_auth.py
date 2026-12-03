@@ -98,6 +98,36 @@ def test_recorte_dos_dados():
     assert dados.recortar(df, auth.Usuario("x@x.org", "X", "agente")).empty   # agente sem bairro: nada
 
 
+def test_auditoria_da_pagina_qualidade_respeita_o_recorte(tmp_path, monkeypatch):
+    import sqlite3
+    arq = tmp_path / "miravec.sqlite"
+    with sqlite3.connect(arq) as con:
+        pd.DataFrame({"id_ovt": ["BVG1", "BVG1", "PIN1", "REC1"], "ds": ["VI", "VI", "VI", "I"],
+                      "bairro": ["BOA VIAGEM", "BOA VIAGEM", "PINA", "RECIFE"]}).to_sql("leituras", con, index=False)
+        pd.DataFrame({"id_ovt": ["BVG1", "PIN1", "REC1", "SEM9"], "valor_original": ["a", "b", "c", "d"],
+                      "regra": "r"}).to_sql("auditoria_coordenadas_ovt", con, index=False)
+        pd.DataFrame({"fonte": "leituras", "valor_original": ["bvg 1", "rec 1"], "valor_tratado": ["BVG1", "REC1"],
+                      "regra": "r"}).to_sql("auditoria_chaves_ovt", con, index=False)
+        pd.DataFrame({"id_edl": ["DS6-001", "DS1-001"], "ds": ["VI", "I"], "nome": ["x", "y"]}).to_sql(
+            "auditoria_edl", con, index=False)
+    monkeypatch.setattr(dados, "BANCO_PIPELINE", arq)
+    gestor = auth.Usuario("a@x.org", "Ana", "gestor")
+    gerente = auth.Usuario("g@x.org", "Gil", "gerente_ds", ds="VI")
+    agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
+
+    contagem = lambda u: dict(zip(dados.auditoria_resumo(u).tabela, dados.auditoria_resumo(u).Valores))
+    assert contagem(gestor) == {"auditoria_coordenadas_ovt": 4, "auditoria_chaves_ovt": 2, "auditoria_edl": 2}
+    assert contagem(gerente) == {"auditoria_coordenadas_ovt": 2, "auditoria_chaves_ovt": 1, "auditoria_edl": 1}
+    assert set(dados.auditoria_exemplos("auditoria_coordenadas_ovt", gerente).id_ovt) == {"BVG1", "PIN1"}
+    assert list(dados.auditoria_exemplos("auditoria_chaves_ovt", gerente).valor_tratado) == ["BVG1"]
+    assert list(dados.auditoria_exemplos("auditoria_edl", gerente).ds) == ["VI"]
+    assert list(dados.auditoria_exemplos("auditoria_coordenadas_ovt", agente).id_ovt) == ["BVG1"]
+    assert dados.auditoria_exemplos("auditoria_edl", agente).empty      # EDL sem bairro: nada ao agente
+    assert len(dados.auditoria_exemplos("auditoria_coordenadas_ovt", gestor, n=2)) == 2
+    with pytest.raises(ValueError):
+        dados.auditoria_exemplos("miravec_usuarios", gestor)
+
+
 @pytest.mark.skipif(not dados.BANCO_PIPELINE.exists(), reason="precisa do pipeline rodado")
 def test_dados_reais_respeitam_o_recorte():
     agente = auth.Usuario("c@x.org", "Cris", "agente", bairros=("BOA VIAGEM",))
