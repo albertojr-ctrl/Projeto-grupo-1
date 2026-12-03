@@ -1,4 +1,4 @@
-"""Acesso somente leitura aos bancos do MIRAVEC (Aula 11: BancoNeon e BancoComLimite).
+"""Acesso somente leitura aos bancos do MIRAVEC (Neon PostgreSQL e SQLite).
 
 O SQL que chega aqui é escrito por quem usa o app ou pela IA, então a leitura é garantida
 pelo banco, não pelo texto do SQL:

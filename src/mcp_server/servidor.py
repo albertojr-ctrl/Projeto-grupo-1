@@ -1,4 +1,4 @@
-"""Servidor MCP do MIRAVEC com FastMCP (Aula 11: Neon/SQLite + DeepSeek).
+"""Servidor MCP do MIRAVEC com FastMCP (Neon/SQLite + DeepSeek).
 
     python src/mcp_server/servidor.py
     fastmcp dev inspector src/mcp_server/servidor.py
@@ -11,16 +11,16 @@ from dotenv import load_dotenv
 from fastmcp import FastMCP
 
 try:
-    from .assistente import MODELO_PADRAO, AssistenteGPT
+    from .assistente import MODELO_PADRAO, AssistenteDeepSeek
     from .banco import BancoComLimite, BancoSQLiteComLimite
 except ImportError:
-    from assistente import MODELO_PADRAO, AssistenteGPT
+    from assistente import MODELO_PADRAO, AssistenteDeepSeek
     from banco import BancoComLimite, BancoSQLiteComLimite
 
 RAIZ = Path(__file__).resolve().parents[2]
 BANCO_SQLITE_PADRAO = RAIZ / "data" / "processed" / "miravec.sqlite"
 
-# 1) Lê as variáveis do .env.local / .env (NEON ou DATABASE_URL, DEEPSEEK_API_KEY, MODELO)
+# 1) Lê as variáveis do .env.local / .env (NEON_LEITURA, DEEPSEEK_API_KEY, MODELO)
 for _arq in (RAIZ / ".env.local", RAIZ / ".env"):
     if _arq.exists():
         load_dotenv(_arq, override=False)
@@ -40,19 +40,12 @@ def _obter_banco():
 
 
 def _obter_assistente():
-    chave = (
-        os.getenv("DEEPSEEK_API_KEY")
-        or os.getenv("DEEPSEEK")
-        or os.getenv("GPT")
-        or os.getenv("OPENAI_API_KEY")
-    )
+    chave = os.getenv("DEEPSEEK_API_KEY") or os.getenv("DEEPSEEK")
     if not chave:
-        raise RuntimeError(
-            "Chave de API não encontrada. Defina DEEPSEEK_API_KEY (ou GPT) no .env.local."
-        )
+        raise RuntimeError("Chave de API não encontrada. Defina DEEPSEEK_API_KEY no .env.local.")
     modelo = os.getenv("MODELO") or MODELO_PADRAO
-    base_url = os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL")
-    return AssistenteGPT(chave, modelo=modelo, base_url=base_url)
+    base_url = os.getenv("DEEPSEEK_BASE_URL") or os.getenv("LLM_BASE_URL")
+    return AssistenteDeepSeek(chave, modelo=modelo, base_url=base_url)
 
 
 # 3) Cada função com @mcp.tool vira uma ferramenta disponível para a IA

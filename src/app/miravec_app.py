@@ -30,7 +30,7 @@ if str(_DIR_SRC) not in sys.path:
 import auth  # noqa: E402
 import dados  # noqa: E402
 from armazenamento import Armazenamento, agora, ler_env_local  # noqa: E402
-from mcp_server.assistente import MODELO_PADRAO, AssistenteGPT  # noqa: E402
+from mcp_server.assistente import MODELO_PADRAO, AssistenteDeepSeek  # noqa: E402
 from mcp_server.banco import BancoComLimite, BancoRecortadoSQLite  # noqa: E402
 
 INATIVIDADE_S = 30 * 60
@@ -531,12 +531,7 @@ def pagina_assistente() -> None:
             except Exception as e:
                 st.error(f"Bloqueado ou inválido: {e}")
 
-    chave_api = (
-        os.environ.get("DEEPSEEK_API_KEY")
-        or os.environ.get("DEEPSEEK")
-        or os.environ.get("GPT")
-        or os.environ.get("OPENAI_API_KEY")
-    )
+    chave_api = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DEEPSEEK")
     modelo = os.environ.get("MODELO") or MODELO_PADRAO
     if not chave_api:
         st.info(
@@ -595,16 +590,12 @@ def pagina_assistente() -> None:
     with st.chat_message("assistant"):
         sql = ""
         try:
-            base_url = (
-                os.environ.get("LLM_BASE_URL")
-                or os.environ.get("OPENAI_API_BASE")
-                or os.environ.get("OPENAI_BASE_URL")
-            )
-            gpt = AssistenteGPT(chave_api, modelo=modelo, base_url=base_url)
+            base_url = os.environ.get("DEEPSEEK_BASE_URL") or os.environ.get("LLM_BASE_URL")
+            assistente = AssistenteDeepSeek(chave_api, modelo=modelo, base_url=base_url)
             with st.spinner("Gerando SQL e consultando o banco..."):
-                sql = gpt.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)
+                sql = assistente.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)
                 linhas = db.consultar(sql)
-                resposta = gpt.explicar_resultado(pergunta, linhas, recorte=u.area)
+                resposta = assistente.explicar_resultado(pergunta, linhas, recorte=u.area)
             st.markdown(resposta)
             with st.expander("Ver SQL gerado e dados retornados"):
                 st.code(sql, language="sql")

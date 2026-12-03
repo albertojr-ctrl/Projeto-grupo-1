@@ -1,4 +1,4 @@
-"""Cliente de teste no terminal para o servidor MCP do MIRAVEC (Aula 11)."""
+"""Cliente de teste no terminal para o servidor MCP do MIRAVEC."""
 
 from __future__ import annotations
 

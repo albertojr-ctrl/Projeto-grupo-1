@@ -169,7 +169,7 @@ Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
 | 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | CSV + Open-Meteo (`chuva`) → MongoDB (bronze) → PySpark (com `latitude_texto`/`longitude_texto`) → Neon (silver) | CSVs locais (`data/raw/etl/`) + Open-Meteo | `cadastro`, `monitoramento`, `chuva` no Neon | `src/etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
 | 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `src/pipeline/`, `main.py` |
 | 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `src/app/`, `streamlit_app.py`, `docs/app.md` |
-| 4 · Servidor MCP | Python / FastMCP / OpenAI SDK | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `src/mcp_server/`, `docs/mcp-agente.md` |
+| 4 · Servidor MCP | Python / FastMCP / API da DeepSeek | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `src/mcp_server/`, `docs/mcp-agente.md` |
 | EDA & Página estática | R (Quarto + ggplot2) / HTML + Vega-Lite | Relatório analítico e página única sem servidor | `data/processed/*.csv` | `reports/relatorio-eda.html`, `miravec_app.html` | `reports/`, `web/`, `notebooks/` |
 
 ## Backlog → evidência
@@ -193,7 +193,7 @@ O status no Notion precisa ser atualizado pelo grupo.
 
 ```
 .
-├── .env.example             modelo de variáveis (Neon, MongoDB, OpenAI/DeepSeek)
+├── .env.example             modelo de variáveis (Neon, MongoDB, DeepSeek)
 ├── main.py                  ponto de entrada do pipeline Gold (python main.py)
 ├── streamlit_app.py         ponto de entrada do dashboard (streamlit run streamlit_app.py)
 ├── README.md                visão geral, arquitetura e execução
@@ -216,7 +216,7 @@ O status no Notion precisa ser atualizado pelo grupo.
 │   │   ├── saidas.py        pontos do mapa do app, página web
 │   │   └── carga.py         SHA-256, SQLite, catálogo
 │   ├── app/                 Camada 3 — app com login e Assistente IA (Streamlit)
-│   └── mcp_server/          Camada 4 — servidor MCP (FastMCP + BancoNeon/SQLite + AssistenteGPT)
+│   └── mcp_server/          Camada 4 — servidor MCP (FastMCP + BancoNeon/SQLite + AssistenteDeepSeek)
 ├── scripts/                 atalhos Windows (executar_windows.bat, abrir_app.bat)
 ├── web/                     modelos HTML da página e do mapa
 ├── reports/                 relatório Quarto (.qmd em R e .html)

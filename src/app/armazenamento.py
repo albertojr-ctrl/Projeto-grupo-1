@@ -63,11 +63,9 @@ def ler_env_local() -> None:
         "NEON_LEITURA",
         "DEEPSEEK_API_KEY",
         "DEEPSEEK",
-        "GPT",
-        "OPENAI_API_KEY",
+        "DEEPSEEK_BASE_URL",
         "MODELO",
         "LLM_BASE_URL",
-        "OPENAI_BASE_URL",
     )
     for nome in (".env.local", ".env"):
         arq = RAIZ / nome

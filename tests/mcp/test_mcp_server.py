@@ -16,7 +16,7 @@ sys.path.insert(0, str(RAIZ / "src" / "app"))
 
 import auth  # noqa: E402
 from mcp_server import servidor  # noqa: E402
-from mcp_server.assistente import AssistenteGPT  # noqa: E402
+from mcp_server.assistente import AssistenteDeepSeek  # noqa: E402
 from mcp_server.banco import BancoRecortadoSQLite, BancoSQLite, BancoSQLiteComLimite  # noqa: E402
 
 
@@ -56,16 +56,15 @@ def sqlite_teste(tmp_path):
     return arq
 
 
-class _ClienteFakeOpenAI:
+class _EnviarFakeDeepSeek:
     def __init__(self, respostas):
         self.respostas = list(respostas)
         self.chamadas = []
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
-    def _create(self, model, messages):
-        self.chamadas.append((model, messages))
+    def __call__(self, corpo):
+        self.chamadas.append(corpo)
         texto = self.respostas.pop(0)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=texto))])
+        return {"choices": [{"message": {"content": texto}}]}
 
 
 def test_sqlite_somente_leitura_recusa_delete_e_oculta_usuarios(sqlite_teste):
@@ -145,31 +144,31 @@ def test_banco_recortado_isola_gerente_e_agente(sqlite_teste):
 
 def test_assistente_gera_sql_limpo_e_explica(monkeypatch):
     monkeypatch.setenv("MODELO", "modelo-teste-env")
-    fake = _ClienteFakeOpenAI(
+    fake = _EnviarFakeDeepSeek(
         [
             "```sql\nSELECT COUNT(*) AS total FROM leituras;\n```",
             "Existem 4 leituras registradas.",
         ]
     )
-    gpt = AssistenteGPT("chave-falsa", cliente=fake)
-    assert gpt.modelo == "modelo-teste-env"
-    sql = gpt.gerar_sql("Quantas leituras?", "- leituras: id_ovt (TEXT)")
+    ia = AssistenteDeepSeek("chave-falsa", enviar=fake)
+    assert ia.modelo == "modelo-teste-env"
+    sql = ia.gerar_sql("Quantas leituras?", "- leituras: id_ovt (TEXT)")
     assert sql == "SELECT COUNT(*) AS total FROM leituras;"
-    resp = gpt.explicar_resultado("Quantas leituras?", [{"total": 4}])
+    resp = ia.explicar_resultado("Quantas leituras?", [{"total": 4}])
     assert "4 leituras" in resp
 
 
 def test_servidor_mcp_ferramentas_via_fastmcp_client(sqlite_teste, monkeypatch):
     from fastmcp import Client
 
-    fake = _ClienteFakeOpenAI(
+    fake = _EnviarFakeDeepSeek(
         [
             "SELECT COUNT(*) AS total FROM leituras",
             "A base possui 4 leituras.",
         ]
     )
     monkeypatch.setattr(servidor, "_obter_banco", lambda: BancoSQLiteComLimite(sqlite_teste, limite=50))
-    monkeypatch.setattr(servidor, "_obter_assistente", lambda: AssistenteGPT("chave-falsa", cliente=fake))
+    monkeypatch.setattr(servidor, "_obter_assistente", lambda: AssistenteDeepSeek("chave-falsa", enviar=fake))
 
     async def rodar():
         async with Client(servidor.mcp) as cliente:
@@ -200,19 +199,37 @@ def test_listar_tabelas_nao_e_truncado_pelo_limite(sqlite_teste):
 
 
 def test_assistente_padrao_usa_deepseek(monkeypatch):
+    import json
     from mcp_server import assistente
 
-    chamado = {}
+    capturado = {}
 
-    def _openai_fake(**kwargs):
-        chamado.update(kwargs)
-        return SimpleNamespace()
+    class _RespFake:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def read(self):
+            return json.dumps({"choices": [{"message": {"content": "SELECT 1"}}]}).encode("utf-8")
+
+    def _urlopen_fake(req, timeout=60):
+        capturado["url"] = req.full_url
+        capturado["auth"] = req.get_header("Authorization")
+        capturado["body"] = json.loads(req.data.decode("utf-8"))
+        return _RespFake()
 
     monkeypatch.delenv("MODELO", raising=False)
+    monkeypatch.delenv("DEEPSEEK_BASE_URL", raising=False)
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
-    monkeypatch.setattr(assistente, "OpenAI", _openai_fake)
-    ia = AssistenteGPT("chave-deepseek")
+    monkeypatch.setattr(assistente, "urlopen", _urlopen_fake)
+
+    ia = AssistenteDeepSeek("chave-deepseek")
     assert ia.modelo == "deepseek-v4.1-flash-1017"
-    assert chamado == {"api_key": "chave-deepseek", "base_url": "https://api.deepseek.com"}
+    assert ia.perguntar("sistema", "teste") == "SELECT 1"
+    assert capturado["url"] == "https://api.deepseek.com/chat/completions"
+    assert capturado["auth"] == "Bearer chave-deepseek"
+    assert capturado["body"]["model"] == "deepseek-v4.1-flash-1017"
 
 
