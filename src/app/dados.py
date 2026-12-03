@@ -229,3 +229,112 @@ def previsao_chuva() -> pd.DataFrame:
 def fontes_externas() -> pd.DataFrame:
     return _ler("SELECT fonte, arquivo, baixado_em, licenca FROM fontes_externas") if tem_tabela("fontes_externas") \
         else pd.DataFrame()
+
+
+# ---------------------------------------------------------------- eficacia
+# As tabelas de eficacia nao tem coluna de DS nem de bairro: a medida e do
+# Recife inteiro. Sao poucas coortes, e recortar deixaria a comparacao sem
+# poder estatistico. Por isso estas funcoes nao passam por recortar().
+
+def _tem_tabela(nome: str) -> bool:
+    if not BANCO_PIPELINE.exists():
+        return False
+    with sqlite3.connect(BANCO_PIPELINE) as con:
+        return bool(con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (nome,)).fetchone())
+
+
+def eficacia_resumo() -> pd.Series | None:
+    """Uma linha: efeito no raio principal, intervalo, veredito e os testes."""
+    if not _tem_tabela("eficacia_resumo"):
+        return None
+    df = _ler("SELECT * FROM eficacia_resumo")
+    return df.iloc[0] if len(df) else None
+
+
+def eficacia_por_raio() -> pd.DataFrame:
+    """Teste de falsificacao: o efeito deveria crescer perto da EDL."""
+    if not _tem_tabela("eficacia_sensibilidade"):
+        return pd.DataFrame()
+    return _ler("SELECT * FROM eficacia_sensibilidade ORDER BY raio_m")
+
+
+def eficacia_coortes() -> pd.DataFrame:
+    """Uma linha por data de instalacao."""
+    if not _tem_tabela("eficacia_coortes"):
+        return pd.DataFrame()
+    return _ler("""SELECT coorte, armadilhas_tratadas, variacao_tratadas,
+                          variacao_controle, efeito_ido
+                   FROM eficacia_coortes ORDER BY coorte""")
+
+
+def eficacia_placebo() -> pd.Series | None:
+    """Mesma conta um ano antes da instalacao: deveria dar zero."""
+    if not _tem_tabela("eficacia_placebo"):
+        return None
+    df = _ler("SELECT * FROM eficacia_placebo")
+    return df.iloc[0] if len(df) else None
+
+
+# ------------------------------------------------- serie historica e qualidade
+
+def serie_por_ciclo(u: Usuario) -> pd.DataFrame:
+    """IPO e IDO por ciclo, somados dentro do recorte do perfil.
+
+    Usa indices_ciclo_ds (tem coluna ds) em vez de indices_mes, que e do
+    Recife inteiro e nao poderia ser recortado.
+    """
+    df = _ler("SELECT ano, ciclo, ds, examinadas, positivas, ovos FROM indices_ciclo_ds")
+    if u.perfil == "gerente_ds":
+        df = df[df.ds == u.ds]
+    elif u.perfil not in ("gestor",):
+        return pd.DataFrame()
+    g = (df.groupby(["ano", "ciclo"], as_index=False)
+           .agg(examinadas=("examinadas", "sum"), positivas=("positivas", "sum"), ovos=("ovos", "sum")))
+    g = g[g.examinadas > 0]
+    g["ipo"] = 100 * g.positivas / g.examinadas
+    g["ido"] = g.ovos / g.positivas.where(g.positivas > 0)
+    g["ciclo_rotulo"] = g.ano.astype(str) + " · c" + g.ciclo.astype(str).str.zfill(2)
+    return g.sort_values(["ano", "ciclo"])
+
+
+def verificacoes() -> pd.DataFrame:
+    if not _tem_tabela("verificacoes"):
+        return pd.DataFrame()
+    return _ler("SELECT verificacao, resultado FROM verificacoes")
+
+
+def auditoria_resumo() -> pd.DataFrame:
+    """Quantos valores o tratamento alterou, por tipo. E a conta da transparencia."""
+    if not BANCO_PIPELINE.exists():
+        return pd.DataFrame()
+    rotulos = {
+        "auditoria_datas_coleta": "Datas de coleta corrigidas",
+        "auditoria_datas_processo": "Datas do processo descartadas",
+        "auditoria_chaves_ovt": "Chaves de ovitrampa normalizadas",
+        "auditoria_coordenadas_ovt": "Coordenadas de ovitrampa corrigidas",
+        "auditoria_contagens_ovos": "Contagens de ovos descartadas",
+        "auditoria_edl": "Registros de EDL corrigidos",
+    }
+    linhas = []
+    with sqlite3.connect(BANCO_PIPELINE) as con:
+        existe = {r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'auditoria_%'")}
+        for tab, rotulo in rotulos.items():
+            if tab in existe:
+                n = con.execute(f'SELECT COUNT(*) FROM "{tab}"').fetchone()[0]
+                linhas.append({"O que o pipeline alterou": rotulo, "Valores": n, "tabela": tab})
+    return pd.DataFrame(linhas).sort_values("Valores", ascending=False)
+
+
+def auditoria_exemplos(tabela: str, n: int = 20) -> pd.DataFrame:
+    if not _tem_tabela(tabela):
+        return pd.DataFrame()
+    return _ler(f'SELECT * FROM "{tabela}" LIMIT {int(n)}')
+
+
+def dicionario() -> pd.DataFrame:
+    """O catalogo de dados que o pipeline grava: tabela, camada, grao e descricao."""
+    if not _tem_tabela("catalogo"):
+        return pd.DataFrame()
+    return _ler("SELECT camada, tabela, grao, descricao, linhas FROM catalogo ORDER BY camada, tabela")

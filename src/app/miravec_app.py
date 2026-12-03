@@ -142,6 +142,36 @@ def pagina_visao() -> None:
                 help="Leituras que precisam ser conferidas na planilha de origem.")
     c[3].metric(f"Sem leitura no {i['ultimo_ciclo']}", num(i["sem_leitura_ultimo_ciclo"]),
                 help="Armadilhas fechadas, extraviadas ou sem contagem no último ciclo.")
+    s = dados.serie_por_ciclo(u)
+    if len(s) > 1:
+        import altair as alt
+
+        st.subheader("Como os índices evoluíram")
+        base = alt.Chart(s).encode(
+            x=alt.X("ciclo_rotulo:N", title=None,
+                    sort=list(s.ciclo_rotulo),
+                    axis=alt.Axis(labelAngle=-45, labelOverlap=True)))
+        g_ido = base.mark_line(color="#2A78D6", point=True).encode(
+            y=alt.Y("ido:Q", title="IDO — ovos por armadilha positiva"),
+            tooltip=[alt.Tooltip("ciclo_rotulo:N", title="Ciclo"),
+                     alt.Tooltip("ido:Q", format=".0f", title="IDO"),
+                     alt.Tooltip("examinadas:Q", format=",.0f", title="Examinadas")])
+        g_ipo = base.mark_line(color="#C04C1B", point=True).encode(
+            y=alt.Y("ipo:Q", title="IPO — % de armadilhas com ovo",
+                    scale=alt.Scale(domain=[90, 100])),
+            tooltip=[alt.Tooltip("ciclo_rotulo:N", title="Ciclo"),
+                     alt.Tooltip("ipo:Q", format=".1f", title="IPO %")])
+        st.altair_chart(
+            alt.vconcat(g_ido.properties(height=200, title="Densidade de ovos (IDO)"),
+                        g_ipo.properties(height=140, title="Positividade (IPO), escala de 90 a 100%"))
+               .resolve_scale(x="shared"),
+            use_container_width=True)
+        st.caption(
+            "A escala do IPO vai de 90 a 100% de propósito: ele fica preso perto de 98% em todo "
+            "o período, então **não serve para distinguir áreas nem para acompanhar o controle**. "
+            "Quem se move é o IDO. É um achado que vale para a GEVACZ independente deste projeto."
+        )
+
     st.caption("No menu: o **Mapa** mostra onde estão os pontos quentes; **Onde instalar** dá a lista "
                "de bairros; **Contexto** cruza o IDO com casos de dengue, chuva e população.")
 
@@ -591,13 +621,200 @@ def pagina_assistente() -> None:
             st.session_state[chave_hist].append({"papel": "assistant", "texto": erro_msg, "sql": sql})
 
 
+
+def pagina_eficacia() -> None:
+    import altair as alt
+
+    u = st.session_state.usuario
+    st.header("Eficácia das EDLs")
+    st.caption(
+        "Diferença em diferenças: compara a variação do IDO nas armadilhas que passaram a ter "
+        "uma estação por perto contra as que não passaram, no mesmo período. "
+        "Medida para o Recife inteiro — são poucas coortes, e recortar por distrito deixaria a "
+        "comparação sem poder estatístico."
+    )
+
+    r = dados.eficacia_resumo()
+    if r is None:
+        st.info("O pipeline ainda não gravou a análise de eficácia. Rode `python main.py --forcar`.")
+        return
+
+    pct = lambda v: "—" if pd.isna(v) else f"{v * 100:+.1f}%"
+    c1, c2, c3 = st.columns(3)
+    c1.metric(f"Efeito no IDO a {int(r.raio_m)} m", pct(r.efeito_ido))
+    c2.metric("Intervalo de 95%", f"{pct(r.ic95_inf)} a {pct(r.ic95_sup)}")
+    c3.metric("Coortes comparadas", num(int(r.n_coortes)))
+    st.caption(
+        f"{num(int(r.armadilhas_tratadas))} armadilhas tratadas contra "
+        f"{num(int(r.armadilhas_controle))} de controle · janela de {int(r.janela_antes_d)} dias antes e "
+        f"{int(r.janela_depois_d)} depois, com {int(r.defasagem_d)} dias de defasagem "
+        "(o piriproxifeno age na geração seguinte do mosquito)."
+    )
+
+    if "inconclusivo" in str(r.conclusao).lower():
+        st.warning(f"Conclusão: {r.conclusao}.")
+    else:
+        st.success(f"Conclusão: {r.conclusao}.")
+
+    st.subheader("Teste de falsificação")
+    st.caption("Se a estação reduz os ovos, o efeito deveria ser maior perto dela e sumir longe.")
+    s = dados.eficacia_por_raio()
+    if len(s):
+        s = s.assign(faixa=s.raio_m.astype(int).astype(str) + " m")
+        base = alt.Chart(s).encode(
+            y=alt.Y("faixa:N", title="Raio considerado", sort=list(s.faixa)))
+        zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(
+            color="#B9BDB5", strokeDash=[4, 4]).encode(x="x:Q")
+        barra = base.mark_rule(size=3, color="#7FA7C9").encode(
+            x=alt.X("ic95_inf:Q", title="Efeito no IDO", axis=alt.Axis(format="+.0%")),
+            x2="ic95_sup:Q")
+        ponto = base.mark_point(size=160, filled=True, color="#2A78D6").encode(
+            x="efeito_ido:Q",
+            tooltip=[alt.Tooltip("faixa:N", title="Raio"),
+                     alt.Tooltip("efeito_ido:Q", format="+.1%", title="Efeito"),
+                     alt.Tooltip("ic95_inf:Q", format="+.1%", title="Mínimo"),
+                     alt.Tooltip("ic95_sup:Q", format="+.1%", title="Máximo"),
+                     alt.Tooltip("armadilhas_tratadas:Q", title="Tratadas")])
+        st.altair_chart((zero + barra + ponto).properties(height=190), use_container_width=True)
+        if int(r.efeito_cresce_perto_da_edl):
+            st.success("O efeito **cresce** perto da estação, como a hipótese prevê.")
+        else:
+            st.warning(
+                "O efeito **não cresce** perto da estação: ele não se comporta como a hipótese "
+                "prevê, e os intervalos cruzam o zero. É o motivo de não afirmarmos redução."
+            )
+
+    p = dados.eficacia_placebo()
+    if p is not None:
+        st.subheader("Teste placebo")
+        st.caption(
+            f"A mesma conta aplicada {int(p.deslocamento_d)} dias **antes** da instalação, "
+            "quando por definição não podia haver efeito. O esperado é dar zero."
+        )
+        d1, d2 = st.columns(2)
+        d1.metric("Efeito falso medido", pct(p.efeito_ido))
+        d2.metric("Intervalo de 95%", f"{pct(p.ic95_inf)} a {pct(p.ic95_sup)}")
+        if int(r.placebo_inclui_zero):
+            st.success(
+                "O intervalo do placebo inclui o zero: **o método passou**. Ele não inventa "
+                "efeito onde não existe, o que dá crédito à medição principal."
+            )
+        else:
+            st.error(
+                "O placebo encontrou efeito onde não deveria haver. A medição principal "
+                "fica sob suspeita e está declarada como tal."
+            )
+
+    co = dados.eficacia_coortes()
+    if len(co):
+        st.subheader("Cada data de instalação")
+        st.caption("Uma coorte por data em que estações entraram em operação.")
+        LIM = 1.2  # +/-120%: alem disso uma coorte de 2 armadilhas achata o resto
+        fora = co[co.efeito_ido.abs() > LIM]
+        g = alt.Chart(co).mark_bar().encode(
+            x=alt.X("coorte:N", title=None, axis=alt.Axis(labelAngle=-45)),
+            y=alt.Y("efeito_ido:Q", title="Efeito no IDO", axis=alt.Axis(format="+.0%"),
+                    scale=alt.Scale(domain=[-LIM, LIM], clamp=True)),
+            color=alt.condition(alt.datum.efeito_ido < 0,
+                                alt.value("#2A78D6"), alt.value("#C04C1B")),
+            tooltip=[alt.Tooltip("coorte:N", title="Instalação"),
+                     alt.Tooltip("armadilhas_tratadas:Q", title="Armadilhas"),
+                     alt.Tooltip("variacao_tratadas:Q", format="+.1%", title="Variação tratadas"),
+                     alt.Tooltip("variacao_controle:Q", format="+.1%", title="Variação controle"),
+                     alt.Tooltip("efeito_ido:Q", format="+.1%", title="Efeito")])
+        st.altair_chart(g.properties(height=240), use_container_width=True)
+        st.caption("Azul é queda do IDO, laranja é alta. A dispersão entre coortes é o que "
+                   "alarga o intervalo de confiança do efeito geral.")
+        if len(fora):
+            qs = ", ".join(f"{x.coorte} ({x.efeito_ido * 100:+.0f}%, {int(x.armadilhas_tratadas)} armadilhas)"
+                           for _, x in fora.iterrows())
+            st.caption(f"Fora da escala do gráfico, com o valor real: {qs}. "
+                       "São coortes de pouquíssimas armadilhas, onde o percentual oscila muito.")
+        with st.expander("Ver a tabela das coortes"):
+            t = co.assign(**{
+                "Instalação": co.coorte,
+                "Armadilhas": co.armadilhas_tratadas,
+                "Variação tratadas": (co.variacao_tratadas * 100).round(1),
+                "Variação controle": (co.variacao_controle * 100).round(1),
+                "Efeito (p.p. de %)": (co.efeito_ido * 100).round(1)})
+            st.dataframe(t[["Instalação", "Armadilhas", "Variação tratadas",
+                            "Variação controle", "Efeito (p.p. de %)"]],
+                         hide_index=True, use_container_width=True)
+
+    st.divider()
+    st.caption(
+        "O que esta tela mede é **associação, não causa comprovada**. O histórico de EDLs começa "
+        "em 2024, a janela é curta, e as estações foram instaladas justamente onde a infestação "
+        "já era pior — o que faz a comparação partir desfavorável."
+    )
+
+
+def pagina_qualidade() -> None:
+    u = st.session_state.usuario
+    st.header("Qualidade dos dados")
+    st.caption(
+        "O que o pipeline verificou, o que ele alterou no caminho e o dicionário das tabelas "
+        "que ele produz. Nada aqui é recortado por perfil: são propriedades da base inteira."
+    )
+
+    v = dados.verificacoes()
+    if len(v):
+        passou = int((v.resultado.astype(str).str.strip() == "passou").sum())
+        st.subheader(f"Verificações automáticas — {passou} de {len(v)} passaram")
+        if passou == len(v):
+            st.success("Todas as verificações passaram nesta execução.")
+        else:
+            st.error(f"{len(v) - passou} verificação(ões) não passaram. Veja abaixo.")
+        v2 = v.assign(**{"Verificação": v.verificacao,
+                         "Resultado": v.resultado.astype(str).str.strip()})
+        st.dataframe(v2[["Verificação", "Resultado"]], hide_index=True, use_container_width=True)
+        st.caption("Elas rodam a cada execução do pipeline e ficam gravadas no banco, "
+                   "então a conferência é refeita toda vez — não é um teste de uma vez só.")
+
+    a = dados.auditoria_resumo()
+    if len(a):
+        st.subheader("O que o tratamento alterou")
+        st.caption(
+            "O pipeline não corrige nada em silêncio: cada valor alterado fica guardado com o "
+            "original, o valor tratado e a regra que decidiu. É o que permite a GEVACZ conferir."
+        )
+        st.dataframe(a[["O que o pipeline alterou", "Valores"]], hide_index=True,
+                     use_container_width=True)
+        rotulo_para_tabela = dict(zip(a["O que o pipeline alterou"], a["tabela"]))
+        escolha = st.selectbox("Ver exemplos de", list(rotulo_para_tabela))
+        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha])
+        if len(ex):
+            st.dataframe(ex, hide_index=True, use_container_width=True)
+            st.caption(f"Primeiras {len(ex)} linhas. A tabela completa está no banco, "
+                       "em `data/processed/miravec.sqlite`.")
+
+    d = dados.dicionario()
+    if len(d):
+        st.subheader("Dicionário de dados")
+        st.caption(f"{len(d)} tabelas em {d.camada.nunique()} camadas, da base bruta até a analítica.")
+        for camada in ["bruto", "tratado", "analitico", "controle"]:
+            parte = d[d.camada == camada]
+            if not len(parte):
+                continue
+            with st.expander(f"Camada {camada} — {len(parte)} tabelas",
+                             expanded=(camada == "analitico")):
+                p2 = parte.assign(**{"Tabela": parte.tabela, "Grão": parte.grao,
+                                     "Descrição": parte.descricao})
+                st.dataframe(p2[["Tabela", "Grão", "Descrição"]], hide_index=True,
+                             use_container_width=True)
+        st.download_button("Baixar o dicionário (CSV)",
+                           d.to_csv(index=False).encode("utf-8-sig"),
+                           "dicionario_de_dados.csv", "text/csv")
+
 PAGINAS = {
     "visao":      (pagina_visao, "Visão geral", "📍"),
     "area":       (pagina_area, "Minha área", "📍"),
     "mapa":       (pagina_mapa, "Mapa", "🗺️"),
     "contexto":   (pagina_contexto, "Contexto", "🌧️"),
     "instalar":   (pagina_instalar, "Onde instalar", "🎯"),
+    "eficacia":   (pagina_eficacia, "Eficácia das EDLs", "🧪"),
     "pendencias": (pagina_pendencias, "Conferir na origem", "✅"),
+    "qualidade":  (pagina_qualidade, "Qualidade dos dados", "🔍"),
     "assistente": (pagina_assistente, "Assistente IA", "🤖"),
     "usuarios":   (pagina_usuarios, "Usuários", "👥"),
     "conta":      (pagina_conta, "Minha conta", "🔑"),
