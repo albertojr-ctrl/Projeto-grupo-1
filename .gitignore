@@ -35,6 +35,8 @@ node_modules/
 # Neon: credenciais e dependencias da CLI
 .env
 .env.local
+# Streamlit: chaves do app publicado (no servidor, ficam no painel Secrets)
+.streamlit/secrets.toml
 node_modules/
 
 # Dependencias dos testes da pagina web

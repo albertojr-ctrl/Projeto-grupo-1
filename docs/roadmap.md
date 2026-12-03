@@ -19,11 +19,14 @@ nada.
 
 **Passos:**
 
-1. O app lê o SQLite do pipeline. Hospedado, ele precisa ler do **Neon**: acrescentar ao
-   pipeline uma etapa que grava as tabelas tratadas e analíticas no Neon (schema
-   `miravec_saida`), e trocar `dados._ler` para ler de lá quando houver `DATABASE_URL`.
+1. **Feito:** hospedado, o app gera o SQLite do pipeline a partir do Neon na primeira visita
+   (`src/app/preparo.py`; passo a passo em `docs/COMO-EXECUTAR.md`, Parte 4). Falta evitar
+   os minutos de espera depois de cada reinício: acrescentar ao pipeline uma etapa que grava
+   as tabelas tratadas e analíticas no Neon (schema `miravec_saida`), e trocar `dados._ler`
+   para ler de lá quando houver `DATABASE_URL`.
 2. Rodar o pipeline por agendamento (GitHub Actions, uma vez por dia) com o `DATABASE_URL`
-   nos segredos do repositório.
+   nos segredos do repositório. Até lá, o app publicado só vê dados novos do Neon depois de
+   reiniciar.
 3. Segredos nunca no repositório: `.env.local` local; no servidor, o painel de segredos.
 4. Domínio: um subdomínio (ex.: `miravec.<dominio>`) apontado para o serviço.
 
