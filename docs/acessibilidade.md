@@ -113,7 +113,7 @@ continuam verdadeiros quando os dados mudam. Exemplos da execução de 20/11/202
 - "O efeito não cresce perto da estação: +6,9% a 250 m, −5,5% a 500 m"
 
 No relatório, cada título foi conferido contra o número do texto logo abaixo. A conferência
-corrigiu quatro títulos que não se sustentavam.
+corrigiu quatro títulos que não se sustentavam (registrado em `REGISTRO-IA.md`).
 
 ## 7. Navegação por teclado
 

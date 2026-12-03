@@ -11,6 +11,7 @@ Por onde começar, conforme o que você quer.
 | Entender o app com login, os perfis e a segurança | `app.md` |
 | Saber o que significa cada coluna e cada tabela | `dicionario-de-dados.md` |
 | Saber por que um dado foi tratado de tal jeito | `DECISOES-DE-LIMPEZA.md` |
+| Ver o que foi feito com IA e como cada resultado foi conferido | `REGISTRO-IA.md` |
 | Mudar o código sem quebrar nada; o que não vai para o git | `repositorio.md` |
 | Saber o que vem depois (publicar, login por e-mail, chuva por bairro, LGPD) | `roadmap.md` |
 | Ver a acessibilidade medida (contraste, daltonismo, auditoria) | `acessibilidade.md` |

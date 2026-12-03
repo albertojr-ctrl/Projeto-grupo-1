@@ -128,5 +128,5 @@ mas com ajuda ou depois de muito tempo; **incomoda** quando chegou sozinho, mas 
 1. Some os resultados: telas com mensagem identificada em 5 segundos (de 5); área prioritária
    reconhecida (sim ou não); tarefas concluídas (de 4).
 2. Corrija o que for **impede** antes do SR2 (05/12).
-3. Cite este teste no README e no deck.
+3. Registre em `docs/REGISTRO-IA.md`, se a correção usar IA, e cite este teste no README e no deck.
 4. Guarde as fichas preenchidas nesta pasta (`docs/validacao/teste-<data>.md`).

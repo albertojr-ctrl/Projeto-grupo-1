@@ -2852,7 +2852,7 @@ vertical-align: -.125em;
 </section>
 <section id="verificação-da-ia" class="level2" data-number="11">
 <h2 data-number="11" class="anchored" data-anchor-id="verificação-da-ia"><span class="header-section-number">11</span> Verificação da IA</h2>
-<p><strong>Uso.</strong> O Claude (Anthropic) escreveu a maior parte do código do pipeline, a versão em Python, este relatório e os gráficos, a partir das decisões do grupo, da problemática da SR1 e dos documentos da GEVACZ.</p>
+<p><strong>Uso.</strong> O Claude (Anthropic) escreveu a maior parte do código do pipeline, a versão em Python, este relatório e os gráficos, a partir das decisões do grupo, da problemática da SR1 e dos documentos da GEVACZ. O registro datado está em <code>docs/REGISTRO-IA.md</code>.</p>
 <p><strong>Como verificamos.</strong></p>
 <ul>
 <li>Cada número do relatório é calculado no momento da renderização, a partir das tabelas do pipeline; nenhum é digitado à mão.</li>
@@ -2860,7 +2860,7 @@ vertical-align: -.125em;
 <li>A conta manual da amostra acima foi feita sem usar o código gerado.</li>
 <li>Os títulos dos gráficos afirmam conclusões; cada uma foi conferida contra o número calculado no texto logo abaixo.</li>
 </ul>
-<p><strong>O que a verificação já pegou:</strong> leituras de dois bairros que o leitor pulava, contagens de ovos que eram datas do Excel, uma regra de contagem diferente entre R e Python e coordenadas perdidas no ETL. A lista completa está em <code>DECISOES-DE-LIMPEZA.md</code>.</p>
+<p><strong>O que a verificação já pegou:</strong> leituras de dois bairros que o leitor pulava, contagens de ovos que eram datas do Excel, uma regra de contagem diferente entre R e Python e coordenadas perdidas no ETL. A lista completa está em <code>docs/REGISTRO-IA.md</code> e em <code>DECISOES-DE-LIMPEZA.md</code>.</p>
 <p><strong>O que ainda não foi verificado:</strong> a leitura deste relatório por alguém da GEVACZ.</p>
 <hr>
 <p><em>Reproduzir:</em> <code>python -m pipeline</code>, depois <code>python tests/conferencia_manual_indices.py</code> e <code>quarto render reports/relatorio-eda.qmd</code>. O HTML gerado fica em <code>reports/relatorio-eda.html</code>.</p>
