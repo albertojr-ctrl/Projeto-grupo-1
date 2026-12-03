@@ -469,7 +469,7 @@ def pagina_contexto() -> None:
         # a ultima semana quase sempre aparece com poucos casos notificados, porque a
         # notificacao chega com atraso; o InfoDengue estima o total (nowcasting)
         if "casos_est_dengue" in s and pd.notna(ult.get("casos_est_dengue")):
-            c[0].metric(f"Casos de dengue estimados, semana de {ult.semana:%d/%m}", num(ult.casos_est_dengue),
+            c[0].metric(f"Casos de dengue estimados, sem. {ult.semana:%d/%m}", num(ult.casos_est_dengue),
                         help=f"Estimativa do InfoDengue para o Recife. Até o download, {num(ult.casos_dengue)} "
                              "casos tinham sido notificados nessa semana: as notificações chegam com atraso, "
                              "e o InfoDengue estima o total que ainda vai aparecer.")
@@ -488,19 +488,30 @@ def pagina_contexto() -> None:
     st.markdown(
         "Os três gráficos abaixo compartilham a **mesma linha do tempo** para comparar o comportamento do vetor, "
         "da doença e do clima em conjunto:\n"
-        "- **IDO (linha azul):** média de ovos por armadilha positiva no recorte — indica a pressão do *Aedes aegypti* em campo "
-        "(semanas com menos de 30 armadilhas examinadas ficam ocultas para evitar ruído).\n"
+        "- **IDO (linha azul):** média de ovos por armadilha positiva no recorte — indica a pressão do *Aedes aegypti* em campo. "
+        "A coleta se concentra em algumas semanas de cada ciclo; semanas com menos de 30 armadilhas examinadas "
+        "ficam de fora, e a linha liga os pontos medidos.\n"
         "- **Casos de dengue (barras laranja):** notificações semanais no Recife (InfoDengue) — mostra quando a transmissão clínica sobe.\n"
         "- **Chuva semanal em mm (barras azul-claro):** acumulado semanal (Open-Meteo) — chuvas reativam criadouros e tendem a elevar o IDO nas semanas seguintes."
     )
 
     # semana com poucas armadilhas examinadas no recorte dá um IDO que salta à toa
     s.loc[s.examinadas_recorte < 30, "ido_recorte"] = None
-    base = alt.Chart(s).encode(x=alt.X("semana:T", title=None, axis=alt.Axis(format="%m/%Y")))
-    g_ido = base.mark_line(color="#2A78D6", point=True).encode(
+    x_semana = alt.X("semana:T", title=None, axis=alt.Axis(format="%m/%Y"))
+    base = alt.Chart(s).encode(x=x_semana)
+    # so as semanas medidas: com os vazios no meio, a linha quebrava a cada semana sem coleta
+    medidas = s[s.ido_recorte.notna()]
+    g_ido = alt.Chart(medidas).mark_line(color="#2A78D6", point=True).encode(
+        x=x_semana,
         y=alt.Y("ido_recorte:Q", title=f"IDO ({u.area})"),
-        tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO")])
-    graficos = [g_ido.properties(height=180, title=f"Índice de Densidade de Ovos — IDO ({u.area})")]
+        tooltip=[alt.Tooltip("semana:T", format="%d/%m/%Y"), alt.Tooltip("ido_recorte:Q", format=".0f", title="IDO"),
+                 alt.Tooltip("examinadas_recorte:Q", format=",.0f", title="armadilhas examinadas")])
+    # casos e chuva seguem ate o download; as ovitrampas param no ultimo ciclo digitado.
+    # Vai no titulo: uma regua em camada faz o vconcat passar da largura da pagina.
+    titulo_ido = f"Índice de Densidade de Ovos — IDO ({u.area})"
+    if len(medidas) and medidas.semana.max() < s.semana.max():
+        titulo_ido += f" · leituras até a semana de {medidas.semana.max():%d/%m/%Y}"
+    graficos = [g_ido.properties(height=180, title=titulo_ido)]
     if "casos_dengue" in s:
         graficos.append(base.mark_bar(color="#C04C1B").encode(
             y=alt.Y("casos_dengue:Q", title="casos de dengue (Recife)"),
