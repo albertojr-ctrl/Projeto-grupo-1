@@ -390,3 +390,163 @@ def test_ler_camadas_avisa_prj_ausente_e_aceita_maiuscula(tmp_path, monkeypatch)
     camadas = planilhas.ler_camadas(r"^ESTA.*DISSEMINADORAS")
     assert len(camadas) == 1 and camadas[0].crs == 'GEOGCS["WGS 84"]'
 
+
+def test_reprojecao_bairros_e_fora_do_recife_sem_deprecation():
+    import warnings
+    from shapely.geometry import Polygon
+
+    crs_utm = (
+        'PROJCS["SIRGAS 2000 / UTM zone 25S",GEOGCS["SIRGAS 2000",'
+        'DATUM["Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000",'
+        'SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],'
+        'PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",0],'
+        'PARAMETER["central_meridian",-33],PARAMETER["scale_factor",0.9996],PARAMETER["false_easting",500000],'
+        'PARAMETER["false_northing",10000000],UNIT["metre",1]]'
+    )
+    poli = Polygon([(289000, 9101000), (291000, 9101000), (291000, 9103000), (289000, 9103000)])
+    cam = Camada("DSVI.shp", crs_utm, [{"EBAIRRNOME": "BOA VIAGEM"}], [poli])
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always", DeprecationWarning)
+        bairros = tratamento.preparar_bairros([cam])
+        lon_c, lat_c = bairros[0]["geometry"].centroid.x, bairros[0]["geometry"].centroid.y
+        cob = pd.DataFrame({
+            "id_ovt": ["BVG1", "MAR1"],
+            "ds": ["VI", "VI"],
+            "bairro": ["BOA VIAGEM", "BOA VIAGEM"],
+            "lat": [lat_c, lat_c],
+            "lon": [lon_c, lon_c + 0.1],
+        })
+        fora = mapa.fora_do_recife(cob, bairros)
+
+    assert not [w for w in avisos if "shapely.ops.transform" in str(w.message)]
+    assert list(fora["id_ovt"]) == ["MAR1"]
+
+
+def test_planilhas_para_monitoramento_e_cadastro_roundtrip_neon(monkeypatch):
+    from unittest.mock import MagicMock
+    from pipeline.extracao import neon
+
+    l26 = pd.DataFrame([dict(
+        ano=2026, ciclo=1, ds="VI", bairro="BOA VIAGEM", bairro_area="BOA VIAGEM",
+        id_ovt_cru="BVG 1", id_ovt="BVG1", n_ovos=42.0, obs=None,
+        dt_coleta=T("2026-02-01"), dt_leitura=T("2026-02-05"), dt_dig=T("2026-02-10"),
+        dt_envio_ds=pd.NaT, fonte="PLANILHA GERAL OVT 2026",
+    )])
+    lhist = pd.DataFrame([dict(
+        ano=2024, ciclo=1, ds="II", bairro="CAMPO GRANDE", bairro_area="CAMPO GRANDE",
+        id_ovt_cru="CGR / 02", id_ovt="CGR02", n_ovos=None, obs="F",
+        dt_coleta=T("2024-01-15"), dt_leitura=pd.NaT, dt_dig=pd.NaT,
+        dt_envio_ds=pd.NaT, fonte="OVITRAMPAS 2024/Planilha OVT DS-II.xls [CAMPO GRANDE]",
+    )])
+    geo = pd.DataFrame([dict(id_ovt_cru="CGR / 02", lat_texto="-8067246", lon_texto="-34.90")])
+
+    mon = neon.planilhas_para_monitoramento(l26, lhist)
+    cad = neon.planilhas_para_cadastro(geo)
+    assert list(mon["distrito"]) == [6, 2]
+    assert list(cad["latitude_texto"]) == ["-8067246"]
+
+    con = MagicMock()
+    con.__enter__.return_value = con
+    con.execute.return_value = [(c,) for c in cad.columns]
+    monkeypatch.setattr(neon, "conectar", lambda url=None: con)
+    monkeypatch.setattr(neon, "existe", lambda c, t: True)
+    monkeypatch.setattr(neon, "consultar", lambda c, sql: mon if "monitoramento" in sql else cad)
+    monkeypatch.setattr(neon, "extrair_cadastros",
+                        lambda c: dict(edl_abas={}, camadas_edl=[], camadas_bairros=[], digital=[]))
+
+    res = neon.extrair("postgresql://u:s@host/db")
+    assert res["leituras_2026"].ds.iloc[0] == "VI"
+    assert res["leituras_2026"].dt_coleta.iloc[0] == T("2026-02-01")
+    assert res["leituras_hist"].id_ovt.iloc[0] == "CGR02"
+    assert res["geo"].lat_texto.iloc[0] == "-8067246"
+
+
+def test_wap_bloqueado_preserva_todos_os_arquivos(tmp_path, monkeypatch):
+    from shapely.geometry import Polygon
+    from pipeline import __main__ as cli, carga, saidas
+
+    dir_saida = tmp_path / "data" / "processed"
+    dir_mapa = dir_saida / "mapa"
+    dir_aud = dir_saida / "auditoria"
+    dir_logs = tmp_path / "logs"
+    arq_banco = dir_saida / "miravec.sqlite"
+    arq_man = dir_saida / "manifesto_fontes.csv"
+
+    for p in (dir_saida, dir_mapa, dir_aud, dir_logs):
+        p.mkdir(parents=True, exist_ok=True)
+
+    sentinelas = {
+        arq_banco: "BANCO_ANTIGO",
+        arq_man: "arquivo,sha256\nx,1\n",
+        dir_saida / "leituras_tidy.csv": "SENTINELA_CSV",
+        dir_saida / "catalogo.csv": "SENTINELA_CAT",
+        dir_saida / "miravec_app.html": "<html>ANTIGO</html>",
+        dir_mapa / "bairros.geojson": '{"sentinel":true}',
+        dir_mapa / "mapa_cobertura.html": "<html>MAPA_ANTIGO</html>",
+        dir_aud / "datas_coleta.csv": "SENTINELA_AUD",
+    }
+    for arq, texto in sentinelas.items():
+        arq.write_text(texto, encoding="utf-8")
+
+    for mod in (cli, carga, mapa, saidas):
+        if hasattr(mod, "DIR_SAIDA"):
+            monkeypatch.setattr(mod, "DIR_SAIDA", dir_saida)
+        if hasattr(mod, "ARQ_BANCO"):
+            monkeypatch.setattr(mod, "ARQ_BANCO", arq_banco)
+        if hasattr(mod, "ARQ_MANIFESTO"):
+            monkeypatch.setattr(mod, "ARQ_MANIFESTO", arq_man)
+        if hasattr(mod, "DIR_MAPA"):
+            monkeypatch.setattr(mod, "DIR_MAPA", dir_mapa)
+        if hasattr(mod, "DIR_AUDITORIA"):
+            monkeypatch.setattr(mod, "DIR_AUDITORIA", dir_aud)
+        if hasattr(mod, "DIR_LOGS"):
+            monkeypatch.setattr(mod, "DIR_LOGS", dir_logs)
+
+    crs_utm = (
+        'PROJCS["SIRGAS 2000 / UTM zone 25S",GEOGCS["SIRGAS 2000",'
+        'DATUM["Sistema_de_Referencia_Geocentrico_para_las_AmericaS_2000",'
+        'SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],'
+        'PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",0],'
+        'PARAMETER["central_meridian",-33],PARAMETER["scale_factor",0.9996],PARAMETER["false_easting",500000],'
+        'PARAMETER["false_northing",10000000],UNIT["metre",1]]'
+    )
+    cam_bairros = Camada(
+        "DSVI.shp", crs_utm, [{"EBAIRRNOME": "BOA VIAGEM"}],
+        [Polygon([(289000, 9101000), (291000, 9101000), (291000, 9103000), (289000, 9103000)])],
+    )
+    bruto = {
+        "leituras_2026": pd.DataFrame([
+            dict(ano=2026, ciclo=1, ds="VI", bairro="BOA VIAGEM", bairro_area="BOA VIAGEM",
+                 id_ovt_cru="BVG1", id_ovt="BVG1", n_ovos=10.0, obs=None,
+                 dt_coleta=T("2026-05-01"), dt_leitura=T("2026-05-02"), dt_dig=T("2026-05-03"),
+                 dt_envio_ds=T("2026-05-04"), fonte="PLANILHA GERAL OVT 2026"),
+            dict(ano=2026, ciclo=1, ds="VI", bairro="BOA VIAGEM", bairro_area="BOA VIAGEM",
+                 id_ovt_cru="BVG2", id_ovt="BVG2", n_ovos=25.0, obs=None,
+                 dt_coleta=T("2026-05-01"), dt_leitura=T("2026-05-02"), dt_dig=T("2026-05-03"),
+                 dt_envio_ds=T("2026-05-04"), fonte="PLANILHA GERAL OVT 2026"),
+        ]),
+        "leituras_hist": pd.DataFrame(columns=tratamento.COLUNAS_LEITURA),
+        # Longitude -30.0 cai fora do Recife e reprova uma das verificações do Write-Audit-Publish
+        "geo": pd.DataFrame([
+            dict(id_ovt_cru="BVG1", lat_texto="-8.12", lon_texto="-34.90"),
+            dict(id_ovt_cru="BVG2", lat_texto="-8.12", lon_texto="-30.00"),
+        ]),
+        "edl_abas": {
+            "DS 6 - TOTAL": [
+                ["TIPO PE", "NOME FANTASIA", "LOGRADOURO", "BAIRRO", "COORDENADA", "EDL REAL"],
+                ["UBS", "UBS Teste", "Rua Teste", "BOA VIAGEM", "-8.12, -34.90", "2"],
+            ]
+        },
+        "camadas_edl": [],
+        "camadas_bairros": [cam_bairros],
+        "digital": [],
+        "origem": {"fonte": "planilhas", "servidor": None, "extraido_em": "2026-05-05"},
+    }
+    monkeypatch.setattr(cli, "extrair", lambda fonte_pedida: (bruto, "planilhas"))
+
+    codigo = cli.main(["--fonte", "planilhas", "--forcar", "--sem-externas"])
+    assert codigo == 1
+    for arq, texto in sentinelas.items():
+        assert arq.read_text(encoding="utf-8") == texto
+

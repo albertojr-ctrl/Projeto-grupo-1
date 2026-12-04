@@ -19,13 +19,8 @@ import pandas as pd
 from auth import Usuario
 
 RAIZ = Path(__file__).resolve().parents[2]
-# O banco que o pipeline grava fica fora do git. No Streamlit Cloud ele nao
-# existe, e o app le a copia publica (python -m pipeline.publicar), sem endereco.
-_DIR_LOCAL = RAIZ / "data" / "processed"
-_DIR_PUBLICO = RAIZ / "data" / "publico"
-DIR_DADOS = _DIR_LOCAL if (_DIR_LOCAL / "miravec.sqlite").exists() else _DIR_PUBLICO
+DIR_DADOS = RAIZ / "data" / "processed"
 BANCO_PIPELINE = DIR_DADOS / "miravec.sqlite"
-COPIA_PUBLICA = DIR_DADOS == _DIR_PUBLICO
 
 SITUACAO = {None: "lida", "F": "fechada", "E": "extraviada", "R": "recusada", "D": "desaparecida",
             "REC": "palheta recuperada", "REC-2025": "palheta recuperada", "REC-2026": "palheta recuperada"}
@@ -329,33 +324,48 @@ def verificacoes() -> pd.DataFrame:
     return _ler("SELECT verificacao, resultado FROM verificacoes")
 
 
-def auditoria_resumo() -> pd.DataFrame:
-    """Quantos valores o tratamento alterou, por tipo. E a conta da transparencia."""
-    if not BANCO_PIPELINE.exists():
+AUDITORIA = {
+    "auditoria_datas_coleta": "Datas de coleta corrigidas",
+    "auditoria_datas_processo": "Datas do processo descartadas",
+    "auditoria_chaves_ovt": "Chaves de ovitrampa normalizadas",
+    "auditoria_coordenadas_ovt": "Coordenadas de ovitrampa corrigidas",
+    "auditoria_contagens_ovos": "Contagens de ovos descartadas",
+    "auditoria_edl": "Registros de EDL corrigidos",
+}
+
+
+def _armadilhas_do_recorte(u: Usuario) -> set:
+    """As armadilhas (id_ovt) com leitura no recorte: é por elas que a auditoria é recortada."""
+    l = _ler("SELECT DISTINCT id_ovt, ds, bairro FROM leituras WHERE id_ovt IS NOT NULL")
+    return set(recortar(l, u).id_ovt)
+
+
+def auditoria_do_recorte(tabela: str, u: Usuario) -> pd.DataFrame:
+    """Os valores que o tratamento alterou numa tabela de auditoria, só no recorte do usuário."""
+    if tabela not in AUDITORIA:
+        raise ValueError(f"Tabela de auditoria desconhecida: {tabela}")
+    if not _tem_tabela(tabela):
         return pd.DataFrame()
-    rotulos = {
-        "auditoria_datas_coleta": "Datas de coleta corrigidas",
-        "auditoria_datas_processo": "Datas do processo descartadas",
-        "auditoria_chaves_ovt": "Chaves de ovitrampa normalizadas",
-        "auditoria_coordenadas_ovt": "Coordenadas de ovitrampa corrigidas",
-        "auditoria_contagens_ovos": "Contagens de ovos descartadas",
-        "auditoria_edl": "Registros de EDL corrigidos",
-    }
-    linhas = []
-    with sqlite3.connect(BANCO_PIPELINE) as con:
-        existe = {r[0] for r in con.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'auditoria_%'")}
-        for tab, rotulo in rotulos.items():
-            if tab in existe:
-                n = con.execute(f'SELECT COUNT(*) FROM "{tab}"').fetchone()[0]
-                linhas.append({"O que o pipeline alterou": rotulo, "Valores": n, "tabela": tab})
+    df = _ler(f'SELECT * FROM "{tabela}"')
+    if u.perfil == "gestor":
+        return df
+    if "ds" in df.columns:  # auditoria_edl tem DS, mas não bairro
+        return recortar(df, u) if u.perfil == "gerente_ds" else df.iloc[0:0]
+    coluna = "valor_tratado" if tabela == "auditoria_chaves_ovt" else "id_ovt"
+    return df[df[coluna].isin(_armadilhas_do_recorte(u))]
+
+
+def auditoria_resumo(u: Usuario) -> pd.DataFrame:
+    """Quantos valores o tratamento alterou, por tipo, no recorte. É a conta da transparência."""
+    linhas = [{"O que o pipeline alterou": rotulo, "Valores": len(auditoria_do_recorte(tab, u)), "tabela": tab}
+              for tab, rotulo in AUDITORIA.items() if _tem_tabela(tab)]
+    if not linhas:
+        return pd.DataFrame()
     return pd.DataFrame(linhas).sort_values("Valores", ascending=False)
 
 
-def auditoria_exemplos(tabela: str, n: int = 20) -> pd.DataFrame:
-    if not _tem_tabela(tabela):
-        return pd.DataFrame()
-    return _ler(f'SELECT * FROM "{tabela}" LIMIT {int(n)}')
+def auditoria_exemplos(tabela: str, u: Usuario, n: int = 20) -> pd.DataFrame:
+    return auditoria_do_recorte(tabela, u).head(n)
 
 
 def dicionario() -> pd.DataFrame:

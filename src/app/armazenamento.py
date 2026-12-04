@@ -61,6 +61,8 @@ def ler_env_local() -> None:
         "DATABASE_URL",
         "DATABASE_URL_UNPOOLED",
         "NEON_LEITURA",
+        "MIRAVEC_DEMO",
+        "MIRAVEC_IA_LIMITE_DIA",
         "DEEPSEEK_API_KEY",
         "DEEPSEEK",
         "DEEPSEEK_BASE_URL",

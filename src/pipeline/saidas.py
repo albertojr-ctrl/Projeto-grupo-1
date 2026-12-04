@@ -4,8 +4,6 @@ A página (data/processed/miravec_app.html) abre no navegador sem servidor e sem
 dados embutidos: serve para apresentar e para quem não tem acesso ao app. Nada é recalculado
 aqui; só se recorta e empacota o que as etapas anteriores produziram.
 """
-import json
-
 import numpy as np
 import pandas as pd
 

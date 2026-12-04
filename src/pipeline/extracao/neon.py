@@ -1,9 +1,10 @@
 """Extração do Neon (Postgres na nuvem), a fonte oficial dos dados.
 
-    planilhas -> ETL-GEVACZ (MongoDB bronze -> PySpark -> Neon silver: monitoramento, cadastro)
+    planilhas -> ETL-GEVACZ (ou `python -m pipeline.extracao.neon carregar-ovitrampas`: monitoramento, cadastro)
     cadastro de EDL e shapefiles -> `python -m pipeline.extracao.neon carregar` (miravec_planilha_edl,
                                     miravec_planilha_edl_abas, miravec_shapefiles, miravec_cargas)
-    APIs externas -> `python -m pipeline.extracao.externas` (miravec_externas)
+    tudo de uma vez (planilhas -> Neon) -> `python -m pipeline.extracao.neon carregar-tudo`
+    APIs externas -> `python -m pipeline.extracao.externas --neon` (miravec_externas)
 
 O Neon guarda o dado tipado, mas não limpo: as datas com o ano errado, os códigos com barra e as
 linhas duplicadas continuam lá. A limpeza é a mesma das planilhas (tratamento.py).
@@ -11,7 +12,6 @@ linhas duplicadas continuam lá. A limpeza é a mesma das planilhas (tratamento.
 A senha nunca fica no código: DATABASE_URL vem do ambiente ou de .env.local / .env.
 """
 import hashlib
-import io
 import json
 import os
 import re
@@ -94,7 +94,10 @@ def extrair(url=None):
         log("lendo do Neon: ", url_sem_senha(url))
         faltam = [t for t in TABELAS_ETL if not existe(con, t)]
         if faltam:
-            raise RuntimeError(f"O banco não tem {', '.join(faltam)}. Rode o ETL-GEVACZ antes.")
+            raise RuntimeError(
+                f"O banco não tem {', '.join(faltam)}. "
+                "Rode `python -m pipeline.extracao.neon carregar-tudo` (com as planilhas) ou o ETL antes."
+            )
         m = consultar(con, """
             SELECT arquivo, aba, linha, ano, ciclo, distrito, bairro, bairro_area, id_ovt,
                    numero_ovos, observacao, data_campo, data_leitura, data_digitacao, data_envio_ds
@@ -267,6 +270,115 @@ def carregar_cadastros():
           f"  miravec_cargas        {len(cargas)} arquivos com SHA-256\n\nAgora: python -m pipeline --fonte neon")
 
 
+def _ds_para_numero(v):
+    if pd.isna(v):
+        return None
+    s = re.sub(r"^(DS[\s-]*)", "", str(v).strip().upper())
+    if s in DS_ROMANO:
+        return DS_ROMANO.index(s) + 1
+    if s.isdigit() and 1 <= int(s) <= len(DS_ROMANO):
+        return int(s)
+    return None
+
+
+def _data_iso(v):
+    if pd.isna(v):
+        return None
+    d = como_data(v)
+    return d.strftime("%Y-%m-%d") if pd.notna(d) else None
+
+
+def planilhas_para_monitoramento(leituras_2026: pd.DataFrame, leituras_hist: pd.DataFrame) -> pd.DataFrame:
+    """Converte as leituras das planilhas para o esquema da tabela `monitoramento` no Neon."""
+    colunas = [
+        "arquivo", "aba", "linha", "ano", "ciclo", "distrito", "bairro", "bairro_area",
+        "id_ovt", "numero_ovos", "observacao", "data_campo", "data_leitura", "data_digitacao", "data_envio_ds",
+    ]
+    partes = [df for df in (leituras_2026, leituras_hist) if df is not None and len(df)]
+    if not partes:
+        return pd.DataFrame(columns=colunas)
+    junto = pd.concat(partes, ignore_index=True)
+
+    fonte = junto.get("fonte", pd.Series([""] * len(junto)))
+    aba = junto["bairro_area"].where(junto["bairro_area"].notna(), junto["bairro"])
+    out = pd.DataFrame({
+        "arquivo": fonte.map(lambda v: None if pd.isna(v) else str(v)),
+        "aba": aba.map(lambda v: None if pd.isna(v) else str(v)),
+        "linha": pd.Series(range(1, len(junto) + 1), dtype="Int64"),
+        "ano": pd.to_numeric(junto["ano"], errors="coerce").astype("Int64"),
+        "ciclo": pd.to_numeric(junto["ciclo"], errors="coerce").astype("Int64"),
+        "distrito": pd.Series([_ds_para_numero(v) for v in junto["ds"]], dtype="Int64"),
+        "bairro": junto["bairro"].map(lambda v: None if pd.isna(v) else str(v)),
+        "bairro_area": junto["bairro_area"].map(lambda v: None if pd.isna(v) else str(v)),
+        "id_ovt": junto["id_ovt_cru"].map(lambda v: None if pd.isna(v) else str(v)),
+        "numero_ovos": pd.to_numeric(junto["n_ovos"], errors="coerce").astype("float64"),
+        "observacao": junto["obs"].map(lambda v: None if pd.isna(v) else str(v)),
+        "data_campo": [ _data_iso(v) for v in junto["dt_coleta"] ],
+        "data_leitura": [ _data_iso(v) for v in junto["dt_leitura"] ],
+        "data_digitacao": [ _data_iso(v) for v in junto["dt_dig"] ],
+        "data_envio_ds": [ _data_iso(v) for v in junto["dt_envio_ds"] ],
+    })
+    return out
+
+
+def planilhas_para_cadastro(geo: pd.DataFrame) -> pd.DataFrame:
+    """Converte o georreferenciamento das planilhas para o esquema da tabela `cadastro` no Neon."""
+    colunas = ["id_ovt", "latitude", "longitude", "latitude_texto", "longitude_texto"]
+    if geo is None or geo.empty:
+        return pd.DataFrame(columns=colunas)
+    lat_txt = geo["lat_texto"].map(lambda v: None if pd.isna(v) else str(v))
+    lon_txt = geo["lon_texto"].map(lambda v: None if pd.isna(v) else str(v))
+    return pd.DataFrame({
+        "id_ovt": geo["id_ovt_cru"].map(lambda v: None if pd.isna(v) else str(v)),
+        "latitude": pd.to_numeric(lat_txt, errors="coerce").astype("float64"),
+        "longitude": pd.to_numeric(lon_txt, errors="coerce").astype("float64"),
+        "latitude_texto": lat_txt,
+        "longitude_texto": lon_txt,
+    })
+
+
+def carregar_ovitrampas():
+    """Grava no Neon as tabelas `monitoramento` e `cadastro` a partir das planilhas de data/raw/."""
+    from . import planilhas
+
+    leituras_2026 = planilhas.ler_leituras_2026()
+    leituras_hist = planilhas.ler_leituras_historicas()
+    geo = planilhas.ler_georreferencia()
+    mon = planilhas_para_monitoramento(leituras_2026, leituras_hist)
+    cad = planilhas_para_cadastro(geo)
+
+    arquivos = [
+        planilhas.localizar(r"PLANILHA.*GERAL.*OVT.*\.xlsx$"),
+        planilhas.localizar(r"GEORREFERENCIAMENTO.*OVT.*\.xlsx$"),
+        *sorted(
+            p for p in DIR_BRUTOS.rglob("*.xls")
+            if re.fullmatch(r"Planilha OVT DS-[IVX]+\.xls", p.name, re.I)
+            and re.fullmatch(r"OVITRAMPAS \d{4}", p.parent.name)
+        ),
+    ]
+    cargas = pd.DataFrame(dict(
+        carregado_em=pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+        arquivo=[str(p.relative_to(DIR_BRUTOS)) for p in arquivos],
+        sha256=[hashlib.sha256(p.read_bytes()).hexdigest() for p in arquivos],
+        bytes=[p.stat().st_size for p in arquivos],
+    ))
+    with conectar() as con:
+        log("gravando ovitrampas no Neon: ", url_sem_senha(url_do_banco()))
+        with con.transaction():
+            gravar_tabela(con, "monitoramento", mon)
+            gravar_tabela(con, "cadastro", cad)
+            gravar_tabela(con, "miravec_cargas", cargas, substituir=False)
+    print(f"\nGravado no Neon:\n  monitoramento  {len(mon)} leituras\n"
+          f"  cadastro       {len(cad)} armadilhas\n"
+          f"  miravec_cargas {len(cargas)} arquivos com SHA-256")
+
+
+def carregar_tudo():
+    """Carrega ovitrampas (monitoramento + cadastro), cadastro de EDL e shapefiles no Neon."""
+    carregar_ovitrampas()
+    carregar_cadastros()
+
+
 def testar():
     """Confere a ligação e o que o banco tem, sem mostrar a senha."""
     with conectar() as con:
@@ -283,4 +395,12 @@ def testar():
 
 if __name__ == "__main__":
     acao = sys.argv[1] if len(sys.argv) > 1 else "testar"
-    {"carregar": carregar_cadastros, "testar": testar}[acao]()
+    acoes = {
+        "carregar": carregar_cadastros,
+        "carregar-ovitrampas": carregar_ovitrampas,
+        "carregar-tudo": carregar_tudo,
+        "testar": testar,
+    }
+    if acao not in acoes:
+        raise SystemExit(f"Ação desconhecida: {acao}. Use: {', '.join(acoes)}")
+    acoes[acao]()

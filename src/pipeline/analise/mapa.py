@@ -14,6 +14,7 @@ import pandas as pd
 from ..config import (DIR_MAPA, DIR_SAIDA, DS_ROMANO, EPSG_UTM, JANELA_MAPA_DIAS, MIN_ARMADILHAS_CELULA,
                       QUANTIL_QUENTE, RAIO_PADRAO_M, TAMANHO_CELULA_M, TEMPLATE_MAPA,
                       TOLERANCIA_LIMITE_M)
+from ..util import reprojetar_geometria
 from .indices import calcular_indices
 
 
@@ -84,9 +85,8 @@ def _para_utm():
 def fora_do_recife(cobertura, bairros):
     """Armadilhas a mais de 100 m do limite do município (há pontos no mar, ao sul)."""
     import shapely
-    from shapely.ops import transform, unary_union
     t = _para_utm().transform
-    limite = unary_union([shapely.make_valid(transform(t, b["geometry"])) for b in bairros])
+    limite = shapely.unary_union([shapely.make_valid(reprojetar_geometria(b["geometry"], t)) for b in bairros])
     x, y = _para_utm().transform(cobertura.lon.to_numpy(), cobertura.lat.to_numpy())
     dist = shapely.distance(shapely.points(x, y), limite)
     return cobertura[dist > TOLERANCIA_LIMITE_M][["id_ovt", "ds", "bairro", "lat", "lon"]].reset_index(drop=True)
@@ -163,21 +163,28 @@ def _js(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
 
 
-def gerar_mapa(tidy, cobertura, edl, bairros, raio_m=RAIO_PADRAO_M):
-    """Grava as camadas e a página do mapa; devolve o que o app e a página web reusam."""
+def gravar_arquivos_mapa(m):
+    """Grava no disco os CSVs, GeoJSONs e HTML gerados por gerar_mapa."""
+    DIR_SAIDA.mkdir(parents=True, exist_ok=True)
     DIR_MAPA.mkdir(parents=True, exist_ok=True)
+    m["fora"].to_csv(DIR_SAIDA / "pendencias_ovt_fora_do_recife.csv", index=False)
+    for nome, obj in m["arquivos_geojson"].items():
+        (DIR_MAPA / f"{nome}.geojson").write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    m["ranking"].to_csv(DIR_MAPA / "prioridade_bairros.csv", index=False)
+    m["pagina"].write_text(m["html_mapa"], encoding="utf-8")
+
+
+def gerar_mapa(tidy, cobertura, edl, bairros, raio_m=RAIO_PADRAO_M, gravar=True):
+    """Calcula e opcionalmente grava as camadas e a página do mapa."""
     ativa = edl[edl.status == "ativa"]
     com_coord = ativa[ativa.lat.notna()]
     fora = fora_do_recife(cobertura, bairros)
-    fora.to_csv(DIR_SAIDA / "pendencias_ovt_fora_do_recife.csv", index=False)
     arm = armadilhas_no_periodo(tidy, cobertura, raio_m, excluir=fora.id_ovt)
     ini, fim = arm.attrs["janela"]
 
     g_bairros = geojson_bairros(bairros)
-    for nome, obj in (("bairros", g_bairros), ("edl", geojson_pontos(com_coord)), ("ovt", geojson_pontos(arm))):
-        (DIR_MAPA / f"{nome}.geojson").write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    arquivos_geojson = {"bairros": g_bairros, "edl": geojson_pontos(com_coord), "ovt": geojson_pontos(arm)}
     ranking = prioridade_bairros(arm, raio_m)
-    ranking.to_csv(DIR_MAPA / "prioridade_bairros.csv", index=False)
 
     na_janela = tidy.dt_coleta.notna() & (tidy.dt_coleta >= ini) & (tidy.dt_coleta <= fim)
     meta = dict(
@@ -198,5 +205,11 @@ def gerar_mapa(tidy, cobertura, edl, bairros, raio_m=RAIO_PADRAO_M):
     corpo = (f'"meta":{_js(meta)},"bairros":{_js(g_bairros)},"ovt":{_js(linhas_ovt)},"edl":{_js(linhas_edl)}')
     modelo = TEMPLATE_MAPA.read_text(encoding="utf-8")
     pagina = DIR_MAPA / "mapa_cobertura.html"
-    pagina.write_text(modelo.replace("/*DATA*/null", "{" + corpo + "}", 1), encoding="utf-8")
-    return dict(meta=meta, ranking=ranking, armadilhas=arm, fora=fora, json=corpo, pagina=pagina)
+    html_mapa = modelo.replace("/*DATA*/null", "{" + corpo + "}", 1)
+    resultado = dict(
+        meta=meta, ranking=ranking, armadilhas=arm, fora=fora, json=corpo,
+        pagina=pagina, arquivos_geojson=arquivos_geojson, html_mapa=html_mapa,
+    )
+    if gravar:
+        gravar_arquivos_mapa(resultado)
+    return resultado

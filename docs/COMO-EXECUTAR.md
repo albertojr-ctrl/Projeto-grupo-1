@@ -141,8 +141,12 @@ python src/etl/main.py --serve    # agendamento diário às 06:00 (Prefect .serv
    ```bash
    PYTHONPATH=src python -m pipeline.extracao.neon testar
    ```
-2. **Carregar cadastro de EDL e shapefiles no Neon (uma vez só, com as planilhas em `data/raw/`):**
+2. **Carregar as planilhas para o Neon (com os arquivos em `data/raw/`):**
    ```bash
+   # Sobe ovitrampas (monitoramento + cadastro), cadastro de EDL e shapefiles de uma vez:
+   PYTHONPATH=src python -m pipeline.extracao.neon carregar-tudo
+
+   # Ou apenas o cadastro de EDL e shapefiles (quando o ETL já carregou monitoramento/cadastro):
    PYTHONPATH=src python -m pipeline.extracao.neon carregar
    ```
 3. **Baixar fontes externas e salvar no Neon:**
@@ -172,9 +176,9 @@ python tests/comparar_neon_planilhas.py
 
 | Perfil | Vê | Páginas |
 |---|---|---|
-| Gestor da GEVACZ | O Recife inteiro | Visão geral, Mapa, Onde instalar, Contexto, Conferir na origem, **Assistente IA**, **Usuários** |
-| Gerente de distrito | Só o seu DS | Visão geral, Mapa, Onde instalar, Contexto, Conferir na origem, **Assistente IA** |
-| Agente de campo | Só os seus bairros | Minha área, Mapa, Conferir na origem, **Assistente IA** |
+| Gestor da GEVACZ | O Recife inteiro | Visão geral, Mapa, Distância e ovos, Onde instalar, Eficácia das EDLs, Cadastro de EDLs, Contexto, Conferir na origem, Qualidade dos dados, **Assistente IA**, **Usuários** |
+| Gerente de distrito | Só o seu DS | Visão geral, Mapa, Distância e ovos, Onde instalar, Eficácia das EDLs, Cadastro de EDLs, Contexto, Conferir na origem, Qualidade dos dados, **Assistente IA** |
+| Agente de campo | Só os seus bairros | Minha área, Mapa, Cadastro de EDLs, Conferir na origem, **Assistente IA** |
 
 **Windows (dois cliques):** rode a Parte 2 antes e clique em **`scripts/abrir_app.bat`**.
 
@@ -185,17 +189,39 @@ streamlit run streamlit_app.py
 ```
 
 **Para entrar:** a tela de login tem três botões de **acesso de demonstração**, que entram sem
-senha, um por perfil:
-- Gestor: `gestor@miravec.demo` (Recife inteiro)
-- Gerente do DS VI: `gerente.ds6@miravec.demo`
-- Agente de Boa Viagem: `agente.boaviagem@miravec.demo`
+senha, um por perfil (`gestor@miravec.demo`, `gerente.ds6@miravec.demo`, `agente.boaviagem@miravec.demo`),
+criados automaticamente quando `MIRAVEC_DEMO=1`. Contas reais (e-mail e senha) são criadas pelo gestor
+ou via `python src/app/criar_usuarios.py --gestor email@x.gov.br "Nome"`. Use `MIRAVEC_DEMO=0` para exigir
+login com e-mail e senha no servidor publicado.
 
-As contas são criadas no primeiro clique e não trocam de senha nem podem ser desativadas, para
-que ninguém tranque quem vem depois. Contas reais saem de
-`python src/app/criar_usuarios.py --gestor email@x.gov.br "Nome"`. `MIRAVEC_DEMO=0` desliga os
-botões.
+**Onde ficam os usuários:** com `.env.local` (ou Secrets do Streamlit), no **Neon**; sem ele, em `data/app/miravec_app.sqlite`.
 
-**Onde ficam os usuários:** com `.env.local`, no **Neon**; sem ele, em `data/app/miravec_app.sqlite`.
+### Publicar no Streamlit Community Cloud
+
+O banco `data/processed/miravec.sqlite` não vai para o GitHub (LGPD). No **Streamlit Community Cloud**,
+o app gera esse SQLite automaticamente na primeira visita a partir do Neon (`src/app/preparo.py`),
+enquanto a pessoa faz login:
+
+1. No computador local com `data/raw/`, suba todos os dados brutos e externos para o Neon:
+   ```bash
+   PYTHONPATH=src python -m pipeline.extracao.neon carregar-tudo
+   PYTHONPATH=src python -m pipeline.extracao.externas --neon
+   ```
+2. Crie as contas reais com senha no Neon para o grupo e avaliadores:
+   ```bash
+   python src/app/criar_usuarios.py --gestor email@dominio "Nome"
+   ```
+3. Em **share.streamlit.io** (repositório `albertojr-ctrl/Projeto-grupo-1`, branch `main`, arquivo `streamlit_app.py`, Python 3.12), cole em **Settings → Secrets**:
+   ```toml
+   DATABASE_URL = "postgresql://usuario:senha@host-pooler.neon.tech/neondb?sslmode=require"
+   DATABASE_URL_UNPOOLED = "postgresql://usuario:senha@host.neon.tech/neondb?sslmode=require"
+   DEEPSEEK_API_KEY = "sk-..."
+   LLM_BASE_URL = "https://api.deepseek.com"
+   MODELO = "deepseek-v4.1-flash-1017"
+   MIRAVEC_DEMO = "0"
+   MIRAVEC_IA_LIMITE_DIA = "20"
+   ```
+4. Na primeira visita (ou após o app hibernar), o topo da tela exibe o avanço das 8 etapas e o SQLite fica pronto automaticamente após passar pelas 11 verificações (*Write-Audit-Publish*). Cada usuário tem cota diária configurável de perguntas no Assistente IA (`MIRAVEC_IA_LIMITE_DIA`).
 
 ---
 
@@ -244,7 +270,7 @@ docker run --rm --env-file .env.local -p 8501:8501 -v "$PWD/data:/app/data" mira
 
 | O quê | Comando | Resultado esperado |
 |---|---|---|
-| Suíte completa (pipeline, externas, app e MCP) | `python -m pytest -q` | `75 passed, 2 skipped` (1 precisa do pipeline rodado e 1 de `MIRAVEC_TESTE_PG`) |
+| Suíte completa (pipeline, externas, app e MCP) | `python -m pytest -q` | Todos passando (`1` precisa do pipeline rodado e `2` de `MIRAVEC_TESTE_PG`) |
 | Conta manual do IPO e do IDO | `python tests/conferencia_manual_indices.py` | `5 de 5 recortes iguais` |
 | Acessibilidade da paleta (contraste + daltonismo) | `python docs/acessibilidade/medir_cores.py` | ΔE > 11,7 em todas as simulações |
 | Relatório Quarto (R) | `quarto render reports/relatorio-eda.qmd` | `reports/relatorio-eda.html` |
