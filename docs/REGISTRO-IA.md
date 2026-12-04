@@ -480,6 +480,20 @@ Secrets e rodar a auditoria contra o endereço publicado.
 
 ---
 
+## 2026-12-03 — Remoção do banco público (LGPD), preparo via Neon, cota IA e correções de WAP
+
+**Pedido:** proteger coordenadas das armadilhas (LGPD), unificar a geração sob demanda via Neon no Streamlit Cloud com login seguro e cota para a chave da DeepSeek, e corrigir o bloqueio *Write-Audit-Publish* parcial e avisos de depreciação no pipeline.
+
+**O que foi feito:**
+- Remoção de `data/publico/`, `src/pipeline/publicar.py` e `tests/pipeline/test_publicar.py`, adotando `src/app/preparo.py` (execução automática de `main.py --fonte neon` em segundo plano na ausência de `miravec.sqlite`) + recorte por perfil na aba Qualidade (`src/app/dados.py`).
+- Carga completa das planilhas para o Neon (`carregar-ovitrampas` e `carregar-tudo` em `src/pipeline/extracao/neon.py`).
+- Controle de cota diária por usuário no Assistente IA (`auth.limite_ia_dia`, `uso_ia_hoje`, `registrar_uso_ia`) e leitura de `MIRAVEC_DEMO`/`MIRAVEC_IA_LIMITE_DIA` via `.env.local` ou `st.secrets`.
+- *Write-Audit-Publish* completo em `src/pipeline/__main__.py` e `src/pipeline/analise/mapa.py` (nenhum CSV, GeoJSON ou HTML é gravado se alguma verificação falhar) e migração de `shapely.ops.transform` para `shapely.transform`.
+
+**Como foi conferido:** testes automatizados (`pytest -W default` sem avisos de depreciação de `shapely.ops.transform`), incluindo round-trip Neon, cota IA, recorte de auditoria e preservação dos arquivos em falha de verificação.
+
+---
+
 ## Como este registro é mantido
 
 Uma entrada por bloco de trabalho, no dia em que ocorre. Entradas não são

@@ -235,3 +235,14 @@ def pct(x, casas=1):
     if x is None or pd.isna(x):
         return "NA"
     return f"{100 * x:+.{casas}f}%".replace(".", ",")
+
+
+def reprojetar_geometria(geom, transformar_xy):
+    """Reprojeta geometria Shapely com função vetorizada (substitui shapely.ops.transform)."""
+    if geom is None:
+        return None
+    import shapely
+
+    return shapely.transform(
+        geom, lambda c: np.column_stack(transformar_xy(c[:, 0], c[:, 1])) if len(c) else c
+    )

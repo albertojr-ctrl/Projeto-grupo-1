@@ -249,6 +249,37 @@ def entrar_demo(banco: Armazenamento, email: str) -> Usuario:
     return _de_linha(r[0])
 
 
+# --- Cota diária do Assistente IA ---------------------------------------------
+
+LIMITE_IA_DIA_PADRAO = 20
+EVENTO_IA = "ia_pergunta"
+
+
+def limite_ia_dia() -> int:
+    bruto = os.environ.get("MIRAVEC_IA_LIMITE_DIA", str(LIMITE_IA_DIA_PADRAO)).strip()
+    try:
+        v = int(bruto)
+        return v if v >= 0 else LIMITE_IA_DIA_PADRAO
+    except ValueError:
+        return LIMITE_IA_DIA_PADRAO
+
+
+def uso_ia_hoje(banco: Armazenamento, email: str) -> int:
+    inicio_dia = datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00.000000Z")
+    res = banco.consultar(
+        "SELECT COUNT(*) AS total FROM miravec_acessos WHERE email = ? AND evento = ? AND quando >= ?",
+        (_normalizar_email(email), EVENTO_IA, inicio_dia),
+    )
+    return int(res[0]["total"]) if res else 0
+
+
+def registrar_uso_ia(banco: Armazenamento, email: str) -> None:
+    banco.executar(
+        "INSERT INTO miravec_acessos VALUES (?, ?, ?)",
+        (_normalizar_email(email), agora(), EVENTO_IA),
+    )
+
+
 # --- O que cada perfil pode ver ------------------------------------------------
 
 PAGINAS_POR_PERFIL = {

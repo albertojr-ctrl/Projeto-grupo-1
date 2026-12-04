@@ -29,6 +29,7 @@ if str(_DIR_SRC) not in sys.path:
 
 import auth  # noqa: E402
 import dados  # noqa: E402
+import preparo  # noqa: E402
 from armazenamento import Armazenamento, agora, ler_env_local  # noqa: E402
 from mcp_server.assistente import MODELO_PADRAO, AssistenteDeepSeek  # noqa: E402
 from mcp_server.banco import BancoComLimite, BancoRecortadoSQLite  # noqa: E402
@@ -97,6 +98,7 @@ def tela_login() -> None:
                     except auth.ErroLogin as e:
                         st.error(str(e))
             st.markdown("**Ou entre com a sua conta**")
+            st.caption("Contas reais usam e-mail e senha abaixo (contas `@miravec.demo` entram pelos botões acima).")
         with st.form("login"):
             email = st.text_input("E-mail", autocomplete="username")
             senha = st.text_input("Senha", type="password", autocomplete="current-password")
@@ -727,6 +729,9 @@ def pagina_assistente() -> None:
         padrao = 0 if dados.BANCO_PIPELINE.exists() else 1
         fonte_escolhida = st.radio("Fonte consultada pelo agente", opcoes, index=padrao, horizontal=True)
 
+    if fonte_escolhida == "Banco analítico MIRAVEC (SQLite)" and not dados.BANCO_PIPELINE.exists():
+        raise dados.SemDados("O banco analítico ainda não está disponível.")
+
     try:
         db = _obter_banco_assistente(u, fonte_escolhida)
         tabelas = db.listar_tabelas()
@@ -759,41 +764,54 @@ def pagina_assistente() -> None:
     chave_api = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DEEPSEEK")
     modelo = os.environ.get("MODELO") or MODELO_PADRAO
     if not chave_api:
-        st.info(
-            "Para conversar com o Assistente IA em português, adicione sua chave do DeepSeek no `.env.local` "
-            "(nunca no GitHub):\n\n"
-            "```env\n"
-            "DEEPSEEK_API_KEY=sk-...\n"
-            "LLM_BASE_URL=https://api.deepseek.com\n"
-            f"MODELO={MODELO_PADRAO}\n"
-            "```"
-        )
+        if u.perfil == "gestor":
+            st.info(
+                "O Assistente IA ainda não tem chave do DeepSeek configurada neste servidor. "
+                "Localmente, defina `DEEPSEEK_API_KEY` no `.env.local`; no Streamlit Community Cloud, "
+                "adicione em **Settings → Secrets** (nunca no GitHub):\n\n"
+                "```toml\n"
+                'DEEPSEEK_API_KEY = "sk-..."\n'
+                'LLM_BASE_URL = "https://api.deepseek.com"\n'
+                f'MODELO = "{MODELO_PADRAO}"\n'
+                "```"
+            )
+        else:
+            st.info(
+                "O Assistente IA não está configurado neste servidor no momento. "
+                "Peça ao gestor da GEVACZ para habilitar a chave de API."
+            )
         return
 
     chave_hist = f"chat_ia_{u.email}_{fonte_escolhida}"
     if chave_hist not in st.session_state:
         st.session_state[chave_hist] = []
 
-    st.caption(f"Modelo ativo: `{modelo}` · dialeto: `{db.dialeto}`")
-    if u.perfil == "gestor":
-        sugestoes = [
-            "Quais são os 5 bairros prioritários para instalar novas EDLs?",
-            "Qual foi o IDO médio por mês em 2026?",
-            "Quantas pendências de leitura existem hoje?",
-            "Qual é a conclusão atual sobre a eficácia das EDLs?",
-        ]
-    else:
-        sugestoes = [
-            "Quais são os bairros prioritários para novas EDLs no meu recorte?",
-            "Quantas armadilhas estão cobertas e descobertas por EDL aqui?",
-            "Quantas pendências de leitura existem no meu recorte?",
-            "Qual foi o total de ovos e armadilhas examinadas em 2026 aqui?",
-        ]
-    cols = st.columns(2)
+    limite_dia = auth.limite_ia_dia()
+    usadas = auth.uso_ia_hoje(banco(), u.email) if limite_dia > 0 else 0
+    cota_txt = f" · perguntas hoje: {usadas}/{limite_dia}" if limite_dia > 0 else ""
+    st.caption(f"Modelo ativo: `{modelo}` · dialeto: `{db.dialeto}`{cota_txt}")
+
+    atingiu_limite = limite_dia > 0 and usadas >= limite_dia
     pergunta_sugerida = None
-    for idx, texto in enumerate(sugestoes):
-        if cols[idx % 2].button(texto, key=f"mcp_sug_{idx}", use_container_width=True):
-            pergunta_sugerida = texto
+    if not atingiu_limite:
+        if u.perfil == "gestor":
+            sugestoes = [
+                "Quais são os 5 bairros prioritários para instalar novas EDLs?",
+                "Qual foi o IDO médio por mês em 2026?",
+                "Quantas pendências de leitura existem hoje?",
+                "Qual é a conclusão atual sobre a eficácia das EDLs?",
+            ]
+        else:
+            sugestoes = [
+                "Quais são os bairros prioritários para novas EDLs no meu recorte?",
+                "Quantas armadilhas estão cobertas e descobertas por EDL aqui?",
+                "Quantas pendências de leitura existem no meu recorte?",
+                "Qual foi o total de ovos e armadilhas examinadas em 2026 aqui?",
+            ]
+        cols = st.columns(2)
+        for idx, texto in enumerate(sugestoes):
+            if cols[idx % 2].button(texto, key=f"mcp_sug_{idx}", use_container_width=True):
+                pergunta_sugerida = texto
 
     for msg in st.session_state[chave_hist]:
         with st.chat_message(msg["papel"]):
@@ -803,6 +821,13 @@ def pagina_assistente() -> None:
                     st.code(msg["sql"], language="sql")
                     if msg.get("dados"):
                         st.dataframe(pd.DataFrame(msg["dados"]), hide_index=True, use_container_width=True)
+
+    if atingiu_limite:
+        st.warning(
+            f"Você atingiu o limite diário de {limite_dia} perguntas ao Assistente IA. "
+            "Tente novamente amanhã ou peça ao gestor para ajustar `MIRAVEC_IA_LIMITE_DIA`."
+        )
+        return
 
     pergunta = st.chat_input("Faça uma pergunta em português sobre os dados do seu recorte...") or pergunta_sugerida
     if not pergunta:
@@ -817,6 +842,10 @@ def pagina_assistente() -> None:
         try:
             base_url = os.environ.get("DEEPSEEK_BASE_URL") or os.environ.get("LLM_BASE_URL")
             assistente = AssistenteDeepSeek(chave_api, modelo=modelo, base_url=base_url)
+            if limite_dia > 0:
+                if auth.uso_ia_hoje(banco(), u.email) >= limite_dia:
+                    raise RuntimeError(f"Limite diário de {limite_dia} perguntas atingido.")
+                auth.registrar_uso_ia(banco(), u.email)
             with st.spinner("Gerando SQL e consultando o banco..."):
                 sql = assistente.gerar_sql(pergunta, db.esquema_completo(), dialeto=db.dialeto, recorte=u.area)
                 linhas = db.consultar(sql)
@@ -970,7 +999,8 @@ def pagina_qualidade() -> None:
     st.header("Qualidade dos dados")
     st.caption(
         "O que o pipeline verificou, o que ele alterou no caminho e o dicionário das tabelas "
-        "que ele produz. Nada aqui é recortado por perfil: são propriedades da base inteira."
+        "que ele produz. As verificações e o dicionário valem para a base inteira; os valores "
+        f"alterados aparecem só do seu recorte ({u.area})."
     )
 
     v = dados.verificacoes()
@@ -987,7 +1017,7 @@ def pagina_qualidade() -> None:
         st.caption("Elas rodam a cada execução do pipeline e ficam gravadas no banco, "
                    "então a conferência é refeita toda vez — não é um teste de uma vez só.")
 
-    a = dados.auditoria_resumo()
+    a = dados.auditoria_resumo(u)
     if len(a):
         st.subheader("O que o tratamento alterou")
         st.caption(
@@ -998,11 +1028,14 @@ def pagina_qualidade() -> None:
                      use_container_width=True)
         rotulo_para_tabela = dict(zip(a["O que o pipeline alterou"], a["tabela"]))
         escolha = st.selectbox("Ver exemplos de", list(rotulo_para_tabela))
-        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha])
+        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha], u)
         if len(ex):
             st.dataframe(tracos(ex), hide_index=True, use_container_width=True)
-            st.caption(f"Primeiras {len(ex)} linhas. A tabela completa está no banco, "
-                       "em `data/processed/miravec.sqlite`.")
+            st.caption(f"Primeiras {len(ex)} linhas do recorte ({u.area})."
+                       + (" A tabela completa está no banco, em `data/processed/miravec.sqlite`."
+                          if u.perfil == "gestor" else ""))
+        else:
+            st.info("Nenhum valor deste tipo foi alterado no seu recorte.")
 
     d = dados.dicionario()
     if len(d):
@@ -1195,8 +1228,51 @@ def _estilo_global() -> None:
         "</style>", unsafe_allow_html=True)
 
 
+@st.cache_resource(show_spinner=False)
+def _preparo() -> preparo.Preparo:
+    return preparo.Preparo()
+
+
+def preparo_dos_dados() -> preparo.Preparo | None:
+    """Sem o banco do pipeline e com o Neon configurado (o app publicado), gera os dados do Neon.
+
+    Começa na primeira visita, antes do login, para o pipeline rodar enquanto a pessoa entra.
+    O cache_resource garante uma execução só, mesmo com várias pessoas abrindo o app ao mesmo tempo.
+    """
+    if dados.BANCO_PIPELINE.exists():
+        return None
+    ler_env_local()
+    return _preparo() if preparo.tem_neon() else None
+
+
+@st.fragment(run_every=3)
+def _acompanhar_preparo(p: preparo.Preparo) -> None:
+    if not p.rodando:
+        st.rerun()
+    st.info(f"Preparando os dados a partir do Neon ({p.etapa}, {p.minutos}). Isso só acontece quando o "
+            "app reinicia e leva alguns minutos. As páginas de dados aparecem sozinhas quando terminar.")
+
+
+def aviso_preparo(u: auth.Usuario, p: preparo.Preparo) -> None:
+    if p.rodando:
+        _acompanhar_preparo(p)
+        return
+    if p.ok and dados.BANCO_PIPELINE.exists():
+        st.rerun()
+    st.error("Não foi possível gerar os dados a partir do Neon. As páginas de dados ficam vazias até "
+             "isso ser resolvido." + ("" if u.perfil == "gestor" else " Avise o gestor da GEVACZ."))
+    if u.perfil == "gestor":
+        with st.expander("Fim da saída do pipeline"):
+            st.code("\n".join(p.saida) or "(sem saída)", language="text")
+        if st.button("Tentar de novo"):
+            _preparo.clear()
+            st.rerun()
+
+
 def main() -> None:
+    ler_env_local()
     _estilo_global()
+    p = preparo_dos_dados()
     u = usuario_atual()
     if not u:
         tela_login()
@@ -1211,18 +1287,24 @@ def main() -> None:
             st.rerun()
         try:
             e = dados.ultima_execucao()
-            copia = " · cópia pública, sem endereços" if dados.COPIA_PUBLICA else ""
-            st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}{copia}")
+            st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}")
         except dados.SemDados:
             pass
         st.caption(f"Usuários em: {banco().onde}")
+    if p is not None:
+        aviso_preparo(u, p)
     # so as paginas do perfil entram no menu; as outras nem existem para ele
     paginas = [st.Page(PAGINAS[k][0], title=PAGINAS[k][1], icon=PAGINAS[k][2], url_path=k)
                for k in auth.PAGINAS_POR_PERFIL[u.perfil]]
     try:
         st.navigation(paginas).run()
     except dados.SemDados as e:
-        st.error(str(e))
+        if p is None:
+            st.error(str(e))
+        elif p.rodando:
+            st.caption("Esta página aparece quando os dados terminarem de ser preparados.")
+        else:
+            st.caption("Esta página precisa dos dados do pipeline.")
 
 
 main()

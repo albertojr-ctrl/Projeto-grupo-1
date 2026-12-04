@@ -129,7 +129,7 @@ def _executar(args, arq_log):
 
     # 5. Mapa ----------------------------------------------------------------------------
     log("5 mapa")
-    m = mapa.gerar_mapa(tidy, cobertura, edl, bairros)
+    m = mapa.gerar_mapa(tidy, cobertura, edl, bairros, gravar=False)
     meta = m["meta"]
     bloco(f"Mapa: coletas de {meta['janela'][0]} a {meta['janela'][1]}, raio de {meta['raio_m']} m",
           {"armadilhas no mapa": meta["ovitrampas"], "cobertas (%)": meta["pct_ovt_coberta"],
@@ -179,8 +179,6 @@ def _executar(args, arq_log):
     bloco("Leituras para a GEVACZ conferir (pendencias_leituras.csv)",
           pend.groupby("motivo").size().rename("leituras").reset_index())
     aud = qualidade.auditoria(leituras, geo, edl)
-    for nome, t in aud.items():
-        gravar_csv(t, DIR_AUDITORIA / f"{nome}.csv")
     bloco("Auditoria: valores alterados pelo tratamento", pd.DataFrame(dict(
         tabela=list(aud), linhas=[len(t) for t in aud.values()])))
 
@@ -191,10 +189,6 @@ def _executar(args, arq_log):
            "eficacia_grupos": ef["grupos"], "eficacia_coortes": ef["coortes"], "eficacia_resumo": ef["resumo"],
            "eficacia_sensibilidade": ef["sensibilidade"], "eficacia_placebo": ef["placebo"],
            "pontos_mapa": pontos, "grade_calor": calor, **ctx}
-    for nome, t in csv.items():
-        gravar_csv(t, DIR_SAIDA / f"{nome}.csv")
-    pagina = saidas.gerar_pagina(tidy, edl, m, ef, diag)
-    log("página web: ", pagina.relative_to(DIR_SAIDA.parents[1]))
 
     tabelas = dict(leituras=tidy, armadilhas=geo.drop(columns=["lat_texto", "lon_texto"]), pontos_edl=edl,
                    cobertura=cobertura, indices_ciclo_ds=ind_ciclo, indices_bairro=ind_bairro, indices_mes=ind_mes,
@@ -206,10 +200,17 @@ def _executar(args, arq_log):
     if ext and len(ext.get("fontes", [])):
         tabelas["fontes_externas"] = ext["fontes"]
     tabelas["catalogo"] = catalogo(tabelas)
-    gravar_csv(tabelas["catalogo"], DIR_SAIDA / "catalogo.csv")
-    # Write-Audit-Publish: só publica o banco e o manifesto se todas as verificações passarem
+    # Write-Audit-Publish: só grava as saídas, o banco e o manifesto se todas as verificações passarem
     tudo_passou = bool((diag["verificacoes"].resultado == "passou").all())
     if tudo_passou:
+        mapa.gravar_arquivos_mapa(m)
+        for nome, t in aud.items():
+            gravar_csv(t, DIR_AUDITORIA / f"{nome}.csv")
+        for nome, t in csv.items():
+            gravar_csv(t, DIR_SAIDA / f"{nome}.csv")
+        gravar_csv(tabelas["catalogo"], DIR_SAIDA / "catalogo.csv")
+        pagina = saidas.gerar_pagina(tidy, edl, m, ef, diag)
+        log("página web: ", pagina.relative_to(DIR_SAIDA.parents[1]))
         banco = gravar_banco(tabelas, digital, inicio, fonte)
         bloco(f"Banco: {ARQ_BANCO.relative_to(DIR_SAIDA.parents[1])}", banco)
         gravar_csv(digital, ARQ_MANIFESTO)
@@ -219,7 +220,7 @@ def _executar(args, arq_log):
     falhas = diag["verificacoes"].loc[diag["verificacoes"].resultado != "passou", "verificacao"].tolist()
     print("\n" + "=" * 62 + "\nPUBLICAÇÃO BLOQUEADA (Write-Audit-Publish)\n"
           f"Verificações que falharam: {'; '.join(falhas)}\n"
-          f"{ARQ_BANCO.relative_to(DIR_SAIDA.parents[1])} e manifesto anterior preservados.\n"
+          f"{ARQ_BANCO.relative_to(DIR_SAIDA.parents[1])}, CSVs, mapa, página web e manifesto anteriores preservados.\n"
           + "=" * 62)
     print(f"log desta execução: {arq_log.relative_to(DIR_SAIDA.parents[1])}")
     return 1

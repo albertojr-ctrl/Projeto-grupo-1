@@ -46,7 +46,7 @@ A problemática levantada na SR1 aponta três causas; o projeto ataca cada uma:
 | Onde instalar? | App (Mapa, Onde instalar, Minha área) | 84% das armadilhas têm EDL a até 500 m; 92 pontos de IDO alto estão descobertos; Boa Viagem lidera com 23 |
 | As EDLs funcionaram? | Relatório (gráficos 3 e 6, placebo); página web (Eficácia) | Ainda não há evidência: −7,2% no IDO a 500 m (painel balanceado; IC95% de −15,8% a +3,0%) e efeito não cresce perto da estação |
 | O IDO antecipa os casos? | App (Contexto) | Chuva 3 semanas antes (`r = 0,52`), IDO 4 semanas antes dos casos de dengue (`r = 0,41`) e cobertura per capita via IBGE Censo 2022 |
-| Confiança no dado | Página web (Qualidade); app (Conferir na origem) | 11 correções com efeito medido, 11 verificações com trava Write-Audit-Publish, 62 testes (50 do pipeline + 12 do app), conta à mão, Neon conferido com as planilhas |
+| Confiança no dado | Página web (Qualidade); app (Conferir na origem) | 11 correções com efeito medido, 11 verificações com trava Write-Audit-Publish completa, suíte `pytest` completa (pipeline, app e MCP), conta à mão, Neon conferido com as planilhas |
 
 Base: 152.513 leituras de ovitrampa de 02/01/2024 a 15/07/2026 (2024 e 2025 nas planilhas
 antigas por distrito, 2026 na planilha geral). O mapa e o ranking usam os últimos 90 dias de
@@ -168,20 +168,24 @@ vem depois. Contas reais continuam pelo e-mail e senha (`python src/app/criar_us
 
 ### Publicar no Streamlit Community Cloud
 
-O banco do pipeline fica fora do git, e o Cloud só enxerga o GitHub. O app publicado lê uma
-**cópia pública** em `data/publico/`, sem nenhuma coluna de endereço (a mesma regra do app
-HTML: o local aparece, o logradouro não). Na máquina que tem os shapefiles, depois do pipeline:
+O banco do pipeline fica fora do git (LGPD), e o Cloud só enxerga o GitHub. Por isso, na
+primeira visita (se faltar `data/processed/miravec.sqlite` e houver `DATABASE_URL`), o app gera
+o SQLite localmente a partir do Neon (`src/app/preparo.py`) enquanto a pessoa faz login:
 
 ```bash
-python -m pipeline.publicar        # ou: docker compose build pipeline && docker compose run --rm pipeline python -m pipeline.publicar
-git add data/publico && git commit -m "Atualiza a cópia pública do banco" && git push
+# 1. Na máquina local com data/raw/, suba todos os dados brutos e externos para o Neon:
+PYTHONPATH=src python -m pipeline.extracao.neon carregar-tudo
+PYTHONPATH=src python -m pipeline.extracao.externas --neon
+
+# 2. Crie contas reais no Neon (ex.: gestor e avaliadores):
+python src/app/criar_usuarios.py --gestor email@dominio "Nome"
 ```
 
-O script recusa publicar se o pipeline rodou sem os shapefiles, porque a cobertura e a eficácia
-sairiam diferentes. Em share.streamlit.io: repositório `albertojr-ctrl/Projeto-grupo-1`,
-branch `main`, arquivo `streamlit_app.py`, Python 3.12, e em **Secrets** a `DEEPSEEK_API_KEY`
-(e, se quiser guardar usuários reais, a `DATABASE_URL` do Neon; sem ela os usuários ficam
-num SQLite que volta vazio a cada reinício, e as contas de demonstração se recriam sozinhas).
+Em **share.streamlit.io** (repositório `albertojr-ctrl/Projeto-grupo-1`, branch `main`, arquivo
+`streamlit_app.py`, Python 3.12), adicione em **Settings → Secrets** `DATABASE_URL`,
+`DATABASE_URL_UNPOOLED`, `DEEPSEEK_API_KEY`, `LLM_BASE_URL`, `MODELO`, `MIRAVEC_DEMO="0"`
+(para exigir login com e-mail e senha) e `MIRAVEC_IA_LIMITE_DIA="20"` (cota diária de perguntas
+por conta; veja `docs/COMO-EXECUTAR.md`).
 
 ---
 
@@ -189,10 +193,10 @@ num SQLite que volta vazio a cada reinício, e as contas de demonstração se re
 
 | Camada | Tecnologia | Responsabilidade | Entrada | Saída | Onde |
 |---|---|---|---|---|---|
-| 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | CSV + Open-Meteo (`chuva`) → MongoDB (bronze) → PySpark (com `latitude_texto`/`longitude_texto`) → Neon (silver) | CSVs locais (`data/raw/etl/`) + Open-Meteo | `cadastro`, `monitoramento`, `chuva` no Neon | `src/etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
-| 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `src/pipeline/`, `main.py` |
-| 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `src/app/`, `streamlit_app.py`, `docs/app.md` |
-| 4 · Servidor MCP | Python / FastMCP / API da DeepSeek | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `src/mcp_server/`, `docs/mcp-agente.md` |
+| 1 · Ingestão (Bronze → Silver) | Python / Prefect / MongoDB / PySpark | APIs públicas (**Open-Meteo** `chuva`, **InfoDengue** `casos_dengue`) e CSVs → JSON + MongoDB (bronze) → PySpark → SQLite + Neon (silver) | CSVs locais (`data/raw/etl/`) + Open-Meteo + InfoDengue | JSON, SQLite e `cadastro`, `monitoramento`, `chuva`, `casos_dengue` no Neon | `src/etl/` (`extract.py`, `transform.py`, `load.py`, `main.py`) |
+| 2 · Preparação e análise (Gold) | Python / pandas / Shapely / NumPy | Limpeza, índices, cruzamento espacial, eficácia DiD, APIs externas, *Write-Audit-Publish* completo | Neon (ou `data/raw/`) + APIs | `miravec.sqlite` (37 tabelas) e CSVs | `src/pipeline/`, `main.py` |
+| 3 · App com login + IA | Python / Streamlit / pydeck / Altair | Perfis, recorte no servidor, preparo automático via Neon, mapa, contexto, pendências, Assistente IA | `miravec.sqlite` + usuários no Neon | interface web | `src/app/`, `streamlit_app.py`, `docs/app.md` |
+| 4 · Servidor MCP | Python / FastMCP / API da DeepSeek | Expõe ferramentas `@mcp.tool` em modo somente leitura + text-to-SQL | Neon (`NEON_LEITURA`) ou `miravec.sqlite` | respostas MCP (`stdio` / Inspector) | `src/mcp_server/`, `docs/mcp-agente.md` |
 | EDA & Página estática | R (Quarto + ggplot2) / HTML + Vega-Lite | Relatório analítico e página única sem servidor | `data/processed/*.csv` | `reports/relatorio-eda.html`, `miravec_app.html` | `reports/`, `web/`, `notebooks/` |
 
 ## Backlog → evidência
@@ -217,22 +221,22 @@ O status no Notion precisa ser atualizado pelo grupo.
 ```
 .
 ├── .env.example             modelo de variáveis (Neon, MongoDB, DeepSeek)
-├── main.py                  ponto de entrada do pipeline Gold (python main.py)
+├── main.py                  ponto de entrada do pipeline Gold (python main.py) e ETL (--etl)
 ├── streamlit_app.py         ponto de entrada do dashboard (streamlit run streamlit_app.py)
 ├── README.md                visão geral, arquitetura e execução
 ├── requirements.txt         pacotes de Python
 ├── pytest.ini               configuração do pytest (pythonpath = src .)
 ├── src/                     todo o código Python organizado em 4 camadas
-│   ├── etl/                 Camada 1 — Bronze (MongoDB) -> PySpark -> Silver (Neon)
-│   │   ├── extract.py       CSVs locais (LGPD) + API Open-Meteo (chuva diária)
-│   │   ├── transform.py     PySpark + latitude_texto/longitude_texto + chuva
-│   │   ├── load.py          gravação no MongoDB e COPY no Neon
+│   ├── etl/                 Camada 1 — Bronze (JSON + MongoDB) -> PySpark -> Silver (SQLite + Neon)
+│   │   ├── extract.py       CSVs locais (LGPD) + APIs Open-Meteo e InfoDengue
+│   │   ├── transform.py     PySpark + fallback pandas + latitude_texto/longitude_texto + chuva/dengue
+│   │   ├── load.py          gravação em JSON, MongoDB, SQLite e COPY no Neon
 │   │   └── main.py          flow Prefect etl-ovitrampas
 │   ├── pipeline/            Camada 2 — Silver/planilhas + 4 APIs -> Gold (SQLite/CSV)
 │   │   ├── __main__.py      as 8 etapas, na ordem
 │   │   ├── config.py        caminhos e regras numéricas
 │   │   ├── util.py          chaves, coordenadas (7 formatos), datas, haversine
-│   │   ├── extracao/        planilhas.py, neon.py (e carregador), externas.py (APIs)
+│   │   ├── extracao/        planilhas.py, neon.py (carregar / carregar-tudo), externas.py (APIs)
 │   │   ├── tratamento.py    uma função por regra de limpeza
 │   │   ├── analise/         indices.py, cobertura.py, mapa.py, eficacia.py, contexto.py
 │   │   ├── qualidade.py     diagnóstico, 11 verificações, auditoria

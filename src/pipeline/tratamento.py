@@ -12,7 +12,7 @@ import pandas as pd
 from .config import (CODIGOS_OBS, DIA_CICLO_1, DIAS_POR_CICLO, DS_ROMANO, GRAU_LAT, GRAU_LON,
                      LIMITE_OVOS, LIMITE_OVOS_CONFERIR, OBS_SEM_LEITURA, TOLERANCIA_CICLO_D)
 from .util import (ler_coordenada, ler_data_instalacao, ler_par_flex, no_recife, normalizar_id_ovt,
-                   palavras, sul_oeste, texto)
+                   palavras, reprojetar_geometria, sul_oeste, texto)
 
 COLUNAS_LEITURA = ["ano", "ciclo", "ds", "bairro", "bairro_area", "id_ovt_cru", "id_ovt", "n_ovos",
                    "obs", "dt_coleta", "dt_leitura", "dt_dig", "dt_envio_ds", "fonte"]
@@ -318,7 +318,6 @@ def pendencias_edl(edl):
 def preparar_bairros(camadas):
     """Polígonos dos bairros em grau decimal, um shapefile por distrito (DSI ... DSVIII)."""
     from pyproj import CRS, Transformer
-    from shapely.ops import transform
     regs = []
     for cam in camadas or []:
         nome = cam.arquivo.replace("\\", "/").rsplit("/", 1)[-1]
@@ -328,5 +327,5 @@ def preparar_bairros(camadas):
         para_grau = Transformer.from_crs(CRS.from_wkt(cam.crs), "EPSG:4326", always_xy=True).transform
         for a, g in zip(cam.atributos, cam.geometrias):
             regs.append(dict(bairro=texto(a.get("EBAIRRNOME")).strip().upper(),
-                             ds=DS_ROMANO.index(m[1]) + 1, geometry=transform(para_grau, g)))
+                             ds=DS_ROMANO.index(m[1]) + 1, geometry=reprojetar_geometria(g, para_grau)))
     return regs
