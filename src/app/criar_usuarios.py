@@ -6,9 +6,10 @@
 O primeiro gestor sai com uma senha provisoria, mostrada uma vez so; ele troca
 no primeiro acesso e cria os outros usuarios pela pagina "Usuarios" do app.
 
---demo cria tres contas de exemplo, uma por perfil, todas com a mesma senha
-provisoria impressa no fim (cada uma troca no primeiro acesso). Use so para
-apresentar; desative-as depois pela pagina "Usuarios".
+--demo cria tres contas de exemplo @miravec.demo, uma por perfil, todas com a
+mesma senha impressa no fim. Sao compartilhadas: o app nao deixa troca-las,
+redefini-las nem desativa-las. Para apresentar o app sem conta nenhuma, use o
+modo visitante da tela de login (MIRAVEC_DEMO=1), que nao grava nada no banco.
 """
 
 import argparse
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auth  # noqa: E402
 from armazenamento import Armazenamento  # noqa: E402
 
-DEMO = auth.CONTAS_DEMO     # a mesma lista dos botoes de demonstracao da tela de login
+DEMO = auth.CONTAS_DEMO     # gestor, gerente do DS VI e agente de Boa Viagem: as perspectivas do modo visitante
 
 
 def main() -> None:

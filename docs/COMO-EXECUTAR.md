@@ -188,11 +188,13 @@ python tests/comparar_neon_planilhas.py
 streamlit run streamlit_app.py
 ```
 
-**Para entrar:** a tela de login tem três botões de **acesso de demonstração**, que entram sem
-senha, um por perfil (`gestor@miravec.demo`, `gerente.ds6@miravec.demo`, `agente.boaviagem@miravec.demo`),
-criados automaticamente quando `MIRAVEC_DEMO=1`. Contas reais (e-mail e senha) são criadas pelo gestor
-ou via `python src/app/criar_usuarios.py --gestor email@x.gov.br "Nome"`. Use `MIRAVEC_DEMO=0` para exigir
-login com e-mail e senha no servidor publicado.
+**Para entrar:** a tela de login tem o **modo visitante**, com três botões que entram sem conta e
+sem senha, um por perspectiva (gestor do Recife inteiro, gerente do DS VI, agente de Boa Viagem).
+É só leitura (nada é gravado no banco), não mostra a página Usuários e põe as armadilhas em
+posição aproximada (LGPD), por isso pode ficar ligado no app publicado (`MIRAVEC_DEMO=1`, o padrão).
+Contas reais (e-mail e senha) são criadas pelo gestor ou via
+`python src/app/criar_usuarios.py --gestor email@x.gov.br "Nome"`. Use `MIRAVEC_DEMO=0` para tirar
+o modo visitante e exigir login com e-mail e senha.
 
 **Onde ficam os usuários:** com `.env.local` (ou Secrets do Streamlit), no **Neon**; sem ele, em `data/app/miravec_app.sqlite`.
 
@@ -218,10 +220,11 @@ enquanto a pessoa faz login:
    DEEPSEEK_API_KEY = "sk-..."
    LLM_BASE_URL = "https://api.deepseek.com"
    MODELO = "deepseek-v4.1-flash-1017"
-   MIRAVEC_DEMO = "0"
-   MIRAVEC_IA_LIMITE_DIA = "20"
+   MIRAVEC_DEMO = "1"                 # modo visitante para quem avalia; "0" exige conta
+   MIRAVEC_IA_LIMITE_DIA = "20"       # perguntas por dia de cada conta
+   MIRAVEC_IA_LIMITE_VISITANTE = "20" # perguntas por dia de todos os visitantes somados; "0" desliga
    ```
-4. Na primeira visita (ou após o app hibernar), o topo da tela exibe o avanço das 8 etapas e o SQLite fica pronto automaticamente após passar pelas 11 verificações (*Write-Audit-Publish*). Cada usuário tem cota diária configurável de perguntas no Assistente IA (`MIRAVEC_IA_LIMITE_DIA`).
+4. Na primeira visita (ou após o app hibernar), o topo da tela exibe o avanço das 8 etapas e o SQLite fica pronto automaticamente após passar pelas 11 verificações (*Write-Audit-Publish*). Cada conta tem cota diária configurável de perguntas no Assistente IA (`MIRAVEC_IA_LIMITE_DIA`); os visitantes dividem uma cota só (`MIRAVEC_IA_LIMITE_VISITANTE`), para que o link público não gaste a chave do DeepSeek.
 
 ---
 

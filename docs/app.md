@@ -82,8 +82,13 @@ internet; sem ele, o contorno dos bairros continua orientando.
 | Senha nova: 8+ caracteres, letras e números, diferente da atual | `auth.validar_senha_nova` |
 | Perfil e "ativo" relidos do banco a cada interação: desativar vale na hora | `auth.recarregar` |
 | Sessão encerrada após 30 minutos sem uso | `INATIVIDADE_S` |
-| Contas `@miravec.demo` entram por botão se `MIRAVEC_DEMO=1`; `MIRAVEC_DEMO=0` exige login real no Cloud | `auth.entrar_demo`, `auth.demo_ligado` |
-| Cota diária de perguntas no Assistente IA (padrão 20/dia por usuário, configurável por `MIRAVEC_IA_LIMITE_DIA`) | `auth.uso_ia_hoje`, `auth.registrar_uso_ia` |
+| Modo visitante (`MIRAVEC_DEMO=1`, o padrão): entra por botão, sem conta; não lê nem grava o banco de usuários; `MIRAVEC_DEMO=0` desliga e encerra as sessões de visitante abertas | `auth.entrar_visitante`, `auth.demo_ligado`, `usuario_atual` |
+| Visitante não vê a página Usuários, a saída do pipeline nem o Neon no Assistente | `auth.PAGINAS_SO_COM_CONTA`, `auth.paginas`, `_pode_usar_neon` |
+| Visitante: respostas em "Conferir na origem" só na sessão; as da equipe aparecem sem e-mail e sem observação | `conferencias(u)`, `pagina_pendencias` |
+| Visitante (LGPD): armadilhas e EDLs no centro de um quadrado de ~110 m; sem link do Google Maps nem coordenadas no cadastro; sem exemplos da auditoria de coordenadas e de EDL | `dados.aproximar`, `dados.armadilhas_da_area`, `dados.cadastro_edl`, `dados.auditoria_exemplos` |
+| Visitante no Assistente IA: sempre a cópia em memória, sem colunas de coordenada e endereço nem tabelas `auditoria_*` | `BancoRecortadoSQLite`, `banco.coluna_pessoal` |
+| Contas `@miravec.demo` criadas por `criar_usuarios.py --demo` não trocam senha nem são desativadas | `auth.eh_demo` |
+| Cota diária de perguntas no Assistente IA: 20/dia por conta (`MIRAVEC_IA_LIMITE_DIA`) e 20/dia somando todos os visitantes (`MIRAVEC_IA_LIMITE_VISITANTE`; `0` desliga para visitantes) | `auth.limite_ia`, `auth.uso_ia_hoje`, `auth.registrar_uso_ia` |
 | Todo login (sucesso, falha, bloqueio) e pergunta IA fica registrado | `miravec_acessos` |
 
 **Limitações conhecidas:** recarregar a página pede o login de novo (a sessão do Streamlit
@@ -98,7 +103,7 @@ SQLite (só o marcador de parâmetro muda, `?` → `%s`).
 | Tabela | Chave | Colunas |
 |---|---|---|
 | `miravec_usuarios` | `email` | nome, perfil, ds, bairros (separados por `;`), senha_hash, trocar_senha, ativo, criado_em, criado_por, ultimo_login |
-| `miravec_acessos` | — | email, quando (UTC, com microssegundos), evento (`sucesso`, `sucesso-demo`, `falha`, `bloqueado`, `ia_pergunta`) |
+| `miravec_acessos` | — | email, quando (UTC, com microssegundos), evento (`sucesso`, `falha`, `bloqueado`, `ia_pergunta`; `sucesso-demo` só em registros antigos). As perguntas dos visitantes contam no e-mail `visitante@miravec.demo`, que não é conta |
 | `miravec_conferencias` | `chave` (ano\|ciclo\|armadilha\|motivo) | status, nota, email, quando; a resposta que vale é a mais recente |
 
 Horários em UTC, texto ISO 8601 com microssegundos (a ordem das tentativas no mesmo segundo

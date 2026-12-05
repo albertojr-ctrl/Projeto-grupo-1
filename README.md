@@ -160,11 +160,21 @@ docker compose up app                                     # http://localhost:850
 
 Todos os caminhos são relativos à raiz: um clone limpo roda sem ajuste.
 
-**Entrar no app.** A tela de login tem três botões de **acesso de demonstração**, um por
-perfil (gestor, gerente do DS VI, agente de Boa Viagem), que entram sem senha. Essas contas
-não trocam de senha nem podem ser desativadas, para que quem entra primeiro não tranque quem
-vem depois. Contas reais continuam pelo e-mail e senha (`python src/app/criar_usuarios.py
---gestor ...`). Para desligar a demonstração: `MIRAVEC_DEMO=0`.
+**Entrar no app.** A tela de login tem o **modo visitante**: três botões, um por perspectiva
+(gestor do Recife inteiro, gerente do DS VI, agente de Boa Viagem), que entram sem conta e sem
+senha. Ele foi feito para ficar ligado no app publicado, para quem avalia o projeto:
+
+- **só leitura:** não cria usuário e não grava nada no banco; as respostas em "Conferir na
+  origem" ficam só na sessão e somem ao sair;
+- **sem a página Usuários**, nem a saída do pipeline, nem o Neon no Assistente IA;
+- **LGPD:** as armadilhas (que ficam em casas) aparecem no centro de um quadrado de ~110 m, sem
+  o link do Google Maps; os exemplos de auditoria com coordenada original ficam ocultos; o
+  Assistente IA consulta uma cópia em memória sem coordenadas, endereços nem auditoria;
+- **cota única** de perguntas ao Assistente IA, somada entre todos os visitantes
+  (`MIRAVEC_IA_LIMITE_VISITANTE`, padrão 20 por dia; `0` desliga o Assistente para visitantes).
+
+Contas reais continuam pelo e-mail e senha (`python src/app/criar_usuarios.py --gestor ...`).
+Para desligar o modo visitante: `MIRAVEC_DEMO=0`.
 
 ### Publicar no Streamlit Community Cloud
 
@@ -183,9 +193,10 @@ python src/app/criar_usuarios.py --gestor email@dominio "Nome"
 
 Em **share.streamlit.io** (repositório `albertojr-ctrl/Projeto-grupo-1`, branch `main`, arquivo
 `streamlit_app.py`, Python 3.12), adicione em **Settings → Secrets** `DATABASE_URL`,
-`DATABASE_URL_UNPOOLED`, `DEEPSEEK_API_KEY`, `LLM_BASE_URL`, `MODELO`, `MIRAVEC_DEMO="0"`
-(para exigir login com e-mail e senha) e `MIRAVEC_IA_LIMITE_DIA="20"` (cota diária de perguntas
-por conta; veja `docs/COMO-EXECUTAR.md`).
+`DATABASE_URL_UNPOOLED`, `DEEPSEEK_API_KEY`, `LLM_BASE_URL`, `MODELO`, `MIRAVEC_DEMO="1"`
+(modo visitante ligado; `"0"` exige login com e-mail e senha), `MIRAVEC_IA_LIMITE_DIA="20"`
+(cota diária de perguntas por conta) e `MIRAVEC_IA_LIMITE_VISITANTE="20"` (cota diária somada de
+todos os visitantes; veja `docs/COMO-EXECUTAR.md`).
 
 ---
 

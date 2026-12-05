@@ -63,6 +63,7 @@ def ler_env_local() -> None:
         "NEON_LEITURA",
         "MIRAVEC_DEMO",
         "MIRAVEC_IA_LIMITE_DIA",
+        "MIRAVEC_IA_LIMITE_VISITANTE",
         "DEEPSEEK_API_KEY",
         "DEEPSEEK",
         "DEEPSEEK_BASE_URL",

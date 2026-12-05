@@ -29,6 +29,20 @@ TABELAS_RECORTE = (
 
 TEMPO_MAXIMO_NEON = "15s"   # por consulta
 
+# Modo visitante (sem conta): as colunas que localizam o imovel onde fica a armadilha, ou
+# texto livre copiado da planilha, nem entram na copia em memoria que a IA consulta.
+_COLUNA_PESSOAL = re.compile(
+    r"^(lat|lon|latitude|longitude)(_|$)|_texto$|logradouro|endereco|geom|wkt|anotacao", re.IGNORECASE)
+
+
+def coluna_pessoal(nome):
+    return bool(_COLUNA_PESSOAL.search(nome))
+
+
+def tabela_para_visitante(nome):
+    """Auditoria guarda o valor original da planilha (coordenada, anotacao): fica fora."""
+    return nome not in TABELAS_RESTRITAS and not nome.startswith("auditoria_")
+
 _SQLITE_RECURSIVE = getattr(sqlite3, "SQLITE_RECURSIVE", 33)
 _PRAGMAS_LIVRES = {"table_info"}   # usado por descrever_tabela
 _PAPEIS_CONFERIDOS = set()          # URLs do Neon já conferidas neste processo
@@ -229,7 +243,11 @@ class BancoSQLiteComLimite(BancoSQLite):
 
 
 class BancoRecortadoSQLite:
-    """SQLite em memória já filtrado pelo perfil do usuário (gestor, gerente_ds, agente)."""
+    """SQLite em memória já filtrado pelo perfil do usuário (gestor, gerente_ds, agente).
+
+    O gestor com conta lê o arquivo inteiro. O visitante (modo visitante, sem conta) sempre
+    recebe a cópia em memória, mesmo vendo como gestor, e nela não há coordenadas, endereços
+    nem tabelas de auditoria."""
 
     dialeto = "SQLite"
 
@@ -237,7 +255,9 @@ class BancoRecortadoSQLite:
         self.caminho = Path(caminho)
         self.usuario = usuario
         self.limite = limite
-        self._gestor = BancoSQLiteComLimite(self.caminho, limite=limite) if usuario.perfil == "gestor" else None
+        self.visitante = bool(getattr(usuario, "visitante", False))
+        com_conta_de_gestor = usuario.perfil == "gestor" and not self.visitante
+        self._gestor = BancoSQLiteComLimite(self.caminho, limite=limite) if com_conta_de_gestor else None
         self._con = None
         if self._gestor is None:
             if not self.caminho.exists():
@@ -271,10 +291,19 @@ class BancoRecortadoSQLite:
                     "SELECT DISTINCT ano, ciclo, id_ovt, bairro FROM leituras WHERE bairro IS NOT NULL", origem
                 )
 
-            for tabela in TABELAS_RECORTE:
+            tabelas = TABELAS_RECORTE
+            if self.visitante and self.usuario.perfil == "gestor":
+                tabelas = sorted(t for t in existentes if tabela_para_visitante(t))
+            for tabela in tabelas:
                 if tabela not in existentes:
                     continue
-                df = pd.read_sql_query(f'SELECT * FROM "{tabela}"', origem)
+                colunas = [r[1] for r in origem.execute(f'PRAGMA table_info("{tabela}")')]
+                if self.visitante:
+                    colunas = [c for c in colunas if not coluna_pessoal(c)]
+                if not colunas:
+                    continue
+                lista = ", ".join('"' + c.replace('"', '""') + '"' for c in colunas)
+                df = pd.read_sql_query(f'SELECT {lista} FROM "{tabela}"', origem)
                 if tabela == "pendencias_leituras" and "bairro" not in df.columns and leituras_bairro is not None:
                     df = df.merge(leituras_bairro, on=["ano", "ciclo", "id_ovt"], how="left")
                 filtrado = self._filtrar(df, bairros_ds, bairros_agente)
@@ -293,6 +322,8 @@ class BancoRecortadoSQLite:
             if "bairro" in df.columns:
                 return df[df["bairro"].astype(str).str.upper().isin(bairros_agente)]
             return None
+        if self.usuario.perfil == "gestor":
+            return df   # so o visitante chega aqui: o gestor com conta le o arquivo direto
         return df.iloc[0:0]
 
     def consultar(self, sql):

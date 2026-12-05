@@ -494,6 +494,51 @@ Secrets e rodar a auditoria contra o endereço publicado.
 
 ---
 
+## 2026-12-05 — Modo visitante seguro para o app publicado
+
+**Pedido:** um modo de visitante/demonstração no app Streamlit publicado.
+
+**O problema encontrado:** as três contas de demonstração eram contas reais no banco de
+usuários. Por isso, no link público, o "gestor de demonstração" podia criar usuários e gravar
+respostas de pendência em nome da GEVACZ, e qualquer visitante via a coordenada exata das casas
+com ovitrampa e o link do Google Maps. Por isso a documentação mandava publicar com
+`MIRAVEC_DEMO=0`, e quem avalia precisava de uma conta.
+
+**O que foi feito:**
+- `auth.entrar_visitante(perfil)` no lugar de `garantir_demo`/`entrar_demo`. O visitante existe
+  só na sessão (`Usuario.visitante`), escolhe uma de três perspectivas (Recife inteiro, DS VI,
+  Boa Viagem) e não lê nem grava o banco de usuários.
+- **Só leitura:**
+  - a página Usuários sai do menu (`auth.paginas`, `PAGINAS_SO_COM_CONTA`);
+  - as respostas em "Conferir na origem" ficam em `st.session_state`;
+  - as respostas da equipe aparecem sem e-mail e sem observação;
+  - a saída do pipeline e o Neon no Assistente ficam ocultos.
+- **LGPD:**
+  - ovitrampas e EDLs aparecem no centro de uma célula de 0,001 grau (cerca de 110 m) em
+    `dados.aproximar`; a distância até a EDL continua a do pipeline, com o ponto real;
+  - não há link do Google Maps nem coordenadas no cadastro de EDL;
+  - os exemplos das auditorias de coordenada e de EDL ficam ocultos.
+- **Assistente IA:** o visitante sempre recebe a cópia em memória (`BancoRecortadoSQLite`),
+  inclusive na perspectiva de gestor. Nela não entram colunas de coordenada, endereço ou texto
+  original (`banco.coluna_pessoal`) nem tabelas `auditoria_*`. A cota diária é uma só para
+  todos os visitantes (`MIRAVEC_IA_LIMITE_VISITANTE`, padrão 20; `0` desliga), contada no
+  e-mail `visitante@miravec.demo` em `miravec_acessos`. Esse contador é o único registro que o
+  visitante deixa no banco.
+- `MIRAVEC_DEMO=0` continua desligando o modo e encerra as sessões de visitante abertas.
+
+**Como foi conferido:** `python -m pytest -q`, com 102 testes passando e 3 pulados. Os testes
+antigos das contas de demonstração foram trocados por testes do visitante, que conferem:
+- que nada é gravado no banco;
+- que o modo desligado e uma perspectiva inventada são recusados;
+- que a página Usuários não aparece;
+- que a cota é compartilhada e que `0` desliga o Assistente;
+- que as coordenadas ficam a no máximo meia célula da real e a distância não muda;
+- que não há link nem coordenada do cadastro;
+- que a cópia do Assistente fica sem `lat`, `logradouro` e `auditoria_*` e continua recusando
+  escrita e `ATTACH`.
+
+---
+
 ## Como este registro é mantido
 
 Uma entrada por bloco de trabalho, no dia em que ocorre. Entradas não são

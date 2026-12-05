@@ -8,9 +8,12 @@ Regras de seguranca:
   * senha criada pelo gestor e provisoria: o usuario troca no primeiro acesso;
   * o recorte de dados (distrito, bairros) e aplicado no servidor, a partir do
     perfil gravado no banco, nunca a partir do que a tela envia;
-  * as tres contas de demonstracao (@miravec.demo) entram por botao, sem senha,
-    e ninguem consegue troca-las, redefini-las ou desativa-las: assim a primeira
-    pessoa a entrar nao tranca as outras. MIRAVEC_DEMO=0 desliga o acesso.
+  * o modo visitante entra por botao, sem conta e sem senha, e so le: nao cria
+    usuario, nao grava nada no banco da GEVACZ, nao ve a pagina de usuarios e
+    recebe as armadilhas em posicao aproximada (LGPD). Por isso pode ficar ligado
+    no app publicado. MIRAVEC_DEMO=0 desliga o acesso;
+  * as contas @miravec.demo que existirem (criar_usuarios.py --demo) sao
+    compartilhadas: ninguem consegue troca-las, redefini-las ou desativa-las.
 """
 
 from __future__ import annotations
@@ -57,6 +60,7 @@ class Usuario:
     ds: str | None = None
     bairros: tuple[str, ...] = field(default_factory=tuple)
     trocar_senha: bool = False
+    visitante: bool = False     # modo visitante: sem conta, so leitura, nada gravado
 
     @property
     def perfil_nome(self) -> str:
@@ -211,57 +215,74 @@ def listar_usuarios(banco: Armazenamento) -> list[dict]:
         "FROM miravec_usuarios ORDER BY perfil, nome")
 
 
-# --- Acesso de demonstracao ---------------------------------------------------
+# --- Modo visitante -------------------------------------------------------------
 
 def demo_ligado() -> bool:
-    return os.environ.get("MIRAVEC_DEMO", "1").strip() not in ("0", "false", "nao", "não")
+    """O modo visitante. Ligado por padrao: MIRAVEC_DEMO=0 desliga."""
+    return os.environ.get("MIRAVEC_DEMO", "1").strip().lower() not in ("0", "false", "nao", "não")
 
 
 def eh_demo(email: str | None) -> bool:
     return bool(email) and _normalizar_email(email).endswith(DOMINIO_DEMO)
 
 
-def garantir_demo(banco: Armazenamento) -> None:
-    """Cria as contas de demonstracao que faltarem e destrava as que existirem.
+# Todos os visitantes usam este e-mail: e ele que conta a cota compartilhada do Assistente IA.
+# Nao existe conta com ele no banco, e o dominio @miravec.demo nao recebe e-mail.
+EMAIL_VISITANTE = "visitante" + DOMINIO_DEMO
 
-    No Streamlit Cloud o disco e temporario: a cada reinicio o SQLite de usuarios
-    volta vazio, e e isto que devolve as contas. A senha e aleatoria e ninguem a
-    conhece; essas contas so entram pelo botao, com entrar_demo()."""
+# As tres perspectivas que o visitante pode escolher: os mesmos recortes dos perfis reais.
+PERSPECTIVAS_VISITANTE = {
+    "gestor": ("Gestor", "Recife inteiro", None, ()),
+    "gerente_ds": ("Gerente", "DS VI", "VI", ()),
+    "agente": ("Agente", "Boa Viagem", "VI", ("BOA VIAGEM",)),
+}
+
+
+def entrar_visitante(perfil: str) -> Usuario:
+    """Entra sem conta. Nao le nem grava o banco de usuarios: o visitante so existe na sessao."""
     if not demo_ligado():
-        return
-    for email, nome, perfil, ds, bairros in CONTAS_DEMO:
-        if banco.consultar("SELECT 1 FROM miravec_usuarios WHERE email = ?", (email,)):
-            banco.executar("UPDATE miravec_usuarios SET ativo = 1, trocar_senha = 0 WHERE email = ?", (email,))
-        else:
-            criar_usuario(banco, email, nome, perfil, ds, bairros, senha=senha_provisoria(),
-                          criado_por="acesso de demonstração", trocar=False)
-
-
-def entrar_demo(banco: Armazenamento, email: str) -> Usuario:
-    if not demo_ligado() or not eh_demo(email):
-        raise ErroLogin("Acesso de demonstração desligado.")
-    garantir_demo(banco)
-    r = banco.consultar("SELECT * FROM miravec_usuarios WHERE email = ?", (_normalizar_email(email),))
-    if not r:
-        raise ErroLogin("Conta de demonstração não encontrada.")
-    banco.executar("INSERT INTO miravec_acessos VALUES (?, ?, ?)", (email, agora(), "sucesso-demo"))
-    banco.executar("UPDATE miravec_usuarios SET ultimo_login = ? WHERE email = ?", (agora(), email))
-    return _de_linha(r[0])
+        raise ErroLogin("O modo visitante está desligado neste servidor.")
+    if perfil not in PERSPECTIVAS_VISITANTE:
+        raise ErroLogin("Perspectiva de visitante desconhecida.")
+    papel, _, ds, bairros = PERSPECTIVAS_VISITANTE[perfil]
+    return Usuario(email=EMAIL_VISITANTE, nome=f"Visitante ({papel.lower()})", perfil=perfil,
+                   ds=ds, bairros=bairros, visitante=True)
 
 
 # --- Cota diária do Assistente IA ---------------------------------------------
 
 LIMITE_IA_DIA_PADRAO = 20
+LIMITE_IA_VISITANTE_PADRAO = 20
 EVENTO_IA = "ia_pergunta"
 
 
-def limite_ia_dia() -> int:
-    bruto = os.environ.get("MIRAVEC_IA_LIMITE_DIA", str(LIMITE_IA_DIA_PADRAO)).strip()
+def _limite(variavel: str, padrao: int) -> int:
+    bruto = os.environ.get(variavel, str(padrao)).strip()
     try:
         v = int(bruto)
-        return v if v >= 0 else LIMITE_IA_DIA_PADRAO
+        return v if v >= 0 else padrao
     except ValueError:
-        return LIMITE_IA_DIA_PADRAO
+        return padrao
+
+
+def limite_ia_dia() -> int:
+    """Perguntas por dia de cada conta. 0 tira o limite."""
+    return _limite("MIRAVEC_IA_LIMITE_DIA", LIMITE_IA_DIA_PADRAO)
+
+
+def limite_ia_visitante() -> int:
+    """Perguntas por dia de TODOS os visitantes somados. 0 desliga o Assistente para visitantes:
+    sem conta, ninguem responde pelo custo, entao aqui zero nao pode significar "sem limite"."""
+    return _limite("MIRAVEC_IA_LIMITE_VISITANTE", LIMITE_IA_VISITANTE_PADRAO)
+
+
+def ia_liberada(usuario: Usuario) -> bool:
+    return not usuario.visitante or limite_ia_visitante() > 0
+
+
+def limite_ia(usuario: Usuario) -> int:
+    """O limite que vale para este usuario: 0 = sem limite (so para quem tem conta)."""
+    return limite_ia_visitante() if usuario.visitante else limite_ia_dia()
 
 
 def uso_ia_hoje(banco: Armazenamento, email: str) -> int:
@@ -289,5 +310,14 @@ PAGINAS_POR_PERFIL = {
 }
 
 
+# Paginas que mudam o banco de usuarios: o visitante nao tem conta, entao nao as ve nunca.
+PAGINAS_SO_COM_CONTA = {"usuarios"}
+
+
+def paginas(usuario: Usuario) -> list[str]:
+    return [p for p in PAGINAS_POR_PERFIL[usuario.perfil]
+            if not (usuario.visitante and p in PAGINAS_SO_COM_CONTA)]
+
+
 def pode_ver(usuario: Usuario, pagina: str) -> bool:
-    return pagina in PAGINAS_POR_PERFIL[usuario.perfil]
+    return pagina in paginas(usuario)
