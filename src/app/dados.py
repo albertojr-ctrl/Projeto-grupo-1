@@ -56,6 +56,20 @@ def _ler(sql: str, params: tuple = ()) -> pd.DataFrame:
         return pd.read_sql_query(sql, con, params=params)
 
 
+# --- Modo visitante: posicao aproximada (LGPD) --------------------------------------
+# A ovitrampa fica numa casa: a coordenada exata identifica o morador. Quem entra sem conta
+# recebe o centro de uma celula de 0,001 grau (cerca de 110 m no Recife, um quarteirao).
+# A distancia ate a EDL continua exata, porque o pipeline a calcula antes, com o ponto real.
+GRADE_VISITANTE_GRAUS = 0.001
+
+
+def aproximar(df: pd.DataFrame, u: Usuario) -> pd.DataFrame:
+    if not u.visitante or df.empty or "lat" not in df.columns:
+        return df
+    g = GRADE_VISITANTE_GRAUS
+    return df.assign(lat=(df.lat // g + 0.5) * g, lon=(df.lon // g + 0.5) * g)
+
+
 def recortar(df: pd.DataFrame, u: Usuario, col_ds: str = "ds", col_bairro: str = "bairro") -> pd.DataFrame:
     """Aplica o recorte do perfil. E a unica porta de saida dos dados."""
     if u.perfil == "gestor":
@@ -135,10 +149,13 @@ def armadilhas_da_area(u: Usuario) -> pd.DataFrame:
     t = ultima.merge(pontos, left_on="id_ovt", right_on="id", how="left")
     t["mapa"] = [f"https://www.google.com/maps?q={a},{b}" if pd.notna(a) else None for a, b in zip(t.lat, t.lon)]
     t["ponto quente sem EDL"] = t.prioridade.eq("sim")
+    colunas = ["armadilha", "bairro", "ciclo", "ano", "coleta", "situação", "ovos",
+               "faixa do IDO (90 dias)", "ponto quente sem EDL", "mapa"]
+    if u.visitante:   # o link leva a porta da casa: so para quem vai a campo
+        colunas.remove("mapa")
     return t.rename(columns={"id_ovt": "armadilha", "n_ovos": "ovos", "dt_coleta": "coleta",
                              "situacao": "situação", "classe": "faixa do IDO (90 dias)"})[
-        ["armadilha", "bairro", "ciclo", "ano", "coleta", "situação", "ovos",
-         "faixa do IDO (90 dias)", "ponto quente sem EDL", "mapa"]].sort_values(["bairro", "armadilha"])
+        colunas].sort_values(["bairro", "armadilha"])
 
 
 # --- Pendências (todos, cada um no seu recorte) --------------------------------
@@ -190,7 +207,7 @@ def mapa_interativo(u: Usuario) -> tuple[pd.DataFrame, pd.DataFrame]:
     edl = _ler("""SELECT p.id, p.ds, p.bairro, p.lat, p.lon, e.nome_pe, COALESCE(e.qt_edl, 1) AS qt_edl
                   FROM pontos_mapa p LEFT JOIN pontos_edl e ON e.id_edl = p.id
                   WHERE p.tipo = 'EDL' AND p.lat IS NOT NULL""")
-    return recortar(ovt, u), recortar(edl, u)
+    return aproximar(recortar(ovt, u), u), aproximar(recortar(edl, u), u)
 
 
 def grade_calor(u: Usuario) -> pd.DataFrame:
@@ -364,7 +381,13 @@ def auditoria_resumo(u: Usuario) -> pd.DataFrame:
     return pd.DataFrame(linhas).sort_values("Valores", ascending=False)
 
 
+# Os exemplos destas mostram a coordenada original e a anotacao da planilha: o visitante ve so a contagem
+AUDITORIA_SEM_EXEMPLOS_PARA_VISITANTE = {"auditoria_coordenadas_ovt", "auditoria_edl"}
+
+
 def auditoria_exemplos(tabela: str, u: Usuario, n: int = 20) -> pd.DataFrame:
+    if u.visitante and tabela in AUDITORIA_SEM_EXEMPLOS_PARA_VISITANTE:
+        return pd.DataFrame()
     return auditoria_do_recorte(tabela, u).head(n)
 
 
@@ -434,7 +457,8 @@ def cadastro_edl(u: Usuario) -> pd.DataFrame:
     df = _ler("""SELECT id_edl, ds, bairro, nome_pe, tipo_pe, qt_edl,
                         status, data_instalacao, coord_fonte, lat, lon
                  FROM pontos_edl ORDER BY ds, bairro, nome_pe""")
-    return recortar(df, u)
+    df = recortar(df, u)
+    return df.drop(columns=["lat", "lon"]) if u.visitante else df
 
 
 def indices_por_bairro(u: Usuario) -> pd.DataFrame:

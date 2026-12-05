@@ -161,51 +161,113 @@ def test_armazenamento_normaliza_url_sqlalchemy(monkeypatch):
 
 
 
-# --- Acesso de demonstracao ----------------------------------------------------
+# --- Modo visitante -------------------------------------------------------------
 
-def test_demo_entra_sem_senha_e_sem_troca_obrigatoria(banco, monkeypatch):
+def test_visitante_entra_nas_tres_perspectivas_sem_gravar_nada(banco, monkeypatch):
     monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
-    for email, _, perfil, ds, _ in auth.CONTAS_DEMO:
-        u = auth.entrar_demo(banco, email)
-        assert u.perfil == perfil and u.ds == ds and not u.trocar_senha
+    for perfil, (_, _, ds, bairros) in auth.PERSPECTIVAS_VISITANTE.items():
+        u = auth.entrar_visitante(perfil)
+        assert u.visitante and u.perfil == perfil and u.ds == ds and u.bairros == bairros
+        assert u.email == auth.EMAIL_VISITANTE and not u.trocar_senha
+    # sem conta: nem usuario criado, nem acesso registrado
+    assert not banco.consultar("SELECT 1 FROM miravec_usuarios")
+    assert not banco.consultar("SELECT 1 FROM miravec_acessos")
 
 
-def test_demo_nao_pode_ser_trancada_por_quem_entra_antes(banco):
-    email = auth.CONTAS_DEMO[0][0]
-    auth.entrar_demo(banco, email)
+def test_visitante_desligado_ou_perspectiva_inventada(monkeypatch):
+    monkeypatch.setenv("MIRAVEC_DEMO", "0")
     with pytest.raises(auth.ErroLogin):
-        auth.trocar_senha(banco, email, "qualquer", "outraSenha123")
+        auth.entrar_visitante("gestor")
+    monkeypatch.setenv("MIRAVEC_DEMO", "1")
+    with pytest.raises(auth.ErroLogin):
+        auth.entrar_visitante("administrador")
+
+
+def test_visitante_nao_ve_a_pagina_de_usuarios(monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    gestor = auth.entrar_visitante("gestor")
+    assert not auth.pode_ver(gestor, "usuarios") and "usuarios" not in auth.paginas(gestor)
+    assert auth.pode_ver(gestor, "mapa") and auth.pode_ver(gestor, "assistente")
+    assert auth.paginas(auth.entrar_visitante("agente")) == auth.PAGINAS_POR_PERFIL["agente"]
+    # quem tem conta de gestor continua vendo
+    assert auth.pode_ver(auth.Usuario("a@x.org", "Ana", "gestor"), "usuarios")
+
+
+def test_contas_demo_nao_podem_ser_trancadas(banco):
+    # as contas de criar_usuarios.py --demo sao compartilhadas: ninguem as tranca
+    email, nome, perfil, ds, bairros = auth.CONTAS_DEMO[0]
+    auth.criar_usuario(banco, email, nome, perfil, ds, bairros, senha="segredo123")
+    with pytest.raises(auth.ErroLogin):
+        auth.trocar_senha(banco, email, "segredo123", "outraSenha123")
     with pytest.raises(auth.ContaDeDemonstracao):
         auth.redefinir_senha(banco, email)
     with pytest.raises(auth.ContaDeDemonstracao):
         auth.definir_ativo(banco, email, False)
-    assert auth.entrar_demo(banco, email).email == email
+    assert auth.entrar(banco, email, "segredo123").email == email
 
 
-def test_demo_se_recria_se_o_banco_voltar_vazio(banco):
-    # no Streamlit Cloud o SQLite de usuarios some a cada reinicio
-    assert not banco.consultar("SELECT 1 FROM miravec_usuarios")
-    auth.entrar_demo(banco, auth.CONTAS_DEMO[1][0])
-    assert len(banco.consultar("SELECT 1 FROM miravec_usuarios")) == len(auth.CONTAS_DEMO)
+def test_cota_do_assistente_e_compartilhada_entre_visitantes(banco, monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    monkeypatch.delenv("MIRAVEC_IA_LIMITE_VISITANTE", raising=False)
+    monkeypatch.setenv("MIRAVEC_IA_LIMITE_DIA", "0")          # contas sem limite...
+    gestor, agente = auth.entrar_visitante("gestor"), auth.entrar_visitante("agente")
+    assert auth.limite_ia(gestor) == auth.LIMITE_IA_VISITANTE_PADRAO   # ...mas visitante tem
+    assert auth.limite_ia(auth.Usuario("a@x.org", "Ana", "gestor")) == 0
+    auth.registrar_uso_ia(banco, gestor.email)
+    auth.registrar_uso_ia(banco, agente.email)
+    assert auth.uso_ia_hoje(banco, auth.EMAIL_VISITANTE) == 2           # uma cota so, somada
+    monkeypatch.setenv("MIRAVEC_IA_LIMITE_VISITANTE", "0")             # zero desliga, nao libera
+    assert not auth.ia_liberada(gestor)
+    assert auth.ia_liberada(auth.Usuario("a@x.org", "Ana", "gestor"))
 
 
-def test_demo_destrava_conta_criada_com_senha_provisoria(banco):
-    email, nome, perfil, ds, bairros = auth.CONTAS_DEMO[0]
-    auth.criar_usuario(banco, email, nome, perfil, ds, bairros)        # trocar_senha = 1
-    assert not auth.entrar_demo(banco, email).trocar_senha
+def _banco_do_mapa(tmp_path):
+    import sqlite3
+    arq = tmp_path / "miravec.sqlite"
+    with sqlite3.connect(arq) as con:
+        pd.DataFrame({"id": ["BVG1", "REC1", "E1"], "tipo": ["ovitrampa", "ovitrampa", "EDL"],
+                      "ds": ["VI", "I", "VI"], "bairro": ["BOA VIAGEM", "RECIFE", "BOA VIAGEM"],
+                      "lat": [-8.123456, -8.061234, -8.125001], "lon": [-34.901234, -34.871111, -34.899999],
+                      "ido": [300.0, 50.0, None], "classe_ordem": [4, 1, 5], "classe": ["q4", "q1", "EDL"],
+                      "prioridade": ["sim", "nao", None]}).to_sql("pontos_mapa", con, index=False)
+        pd.DataFrame({"id_ovt": ["BVG1", "REC1"], "dist_edl_m": [612.4, 90.0],
+                      "edl_oculta_no_bairro": [0, 0]}).to_sql("cobertura", con, index=False)
+        pd.DataFrame({"id_edl": ["E1"], "ds": ["VI"], "bairro": ["BOA VIAGEM"], "nome_pe": ["Mercado"],
+                      "tipo_pe": ["COMERCIO"], "qt_edl": [2], "status": ["ativa"], "data_instalacao": [None],
+                      "coord_fonte": ["planilha"], "lat": [-8.125001], "lon": [-34.899999],
+                      "logradouro": ["Rua X, 10"]}).to_sql("pontos_edl", con, index=False)
+        pd.DataFrame({"ds": ["VI"], "bairro": ["BOA VIAGEM"], "id_ovt": ["BVG1"], "ano": [2026], "ciclo": [1],
+                      "n_ovos": [300], "obs": [None], "dt_coleta": ["2026-07-01"]}).to_sql("leituras", con, index=False)
+    return arq
 
 
-def test_demo_desligada(banco, monkeypatch):
-    monkeypatch.setenv("MIRAVEC_DEMO", "0")
-    with pytest.raises(auth.ErroLogin):
-        auth.entrar_demo(banco, auth.CONTAS_DEMO[0][0])
-    assert not banco.consultar("SELECT 1 FROM miravec_usuarios")
+def test_visitante_ve_armadilhas_em_posicao_aproximada(tmp_path, monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    monkeypatch.setattr(dados, "BANCO_PIPELINE", _banco_do_mapa(tmp_path))
+    real = auth.Usuario("a@x.org", "Ana", "gestor")
+    ovt_real, edl_real = dados.mapa_interativo(real)
+    ovt, edl = dados.mapa_interativo(auth.entrar_visitante("gestor"))
+    g = dados.GRADE_VISITANTE_GRAUS
+    for df_v, df_r in ((ovt, ovt_real), (edl, edl_real)):
+        assert (df_v.lat != df_r.lat).all() and (df_v.lon != df_r.lon).all()
+        assert ((df_v.lat - df_r.lat).abs() <= g / 2).all() and ((df_v.lon - df_r.lon).abs() <= g / 2).all()
+        # o centro da celula: o mesmo para qualquer ponto dentro dela
+        assert ((df_v.lat / g - 0.5).round(6) % 1 == 0).all()
+    # a distancia ate a EDL vem do pipeline, com a posicao real
+    assert list(ovt.dist_edl_m) == list(ovt_real.dist_edl_m)
 
 
-def test_demo_so_vale_para_o_dominio_de_demonstracao(banco):
-    auth.criar_usuario(banco, "ana@recife.pe.gov.br", "Ana", "gestor", senha="segredo123")
-    with pytest.raises(auth.ErroLogin):
-        auth.entrar_demo(banco, "ana@recife.pe.gov.br")
+def test_visitante_nao_recebe_link_nem_coordenada_nem_exemplo_sensivel(tmp_path, monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    monkeypatch.setattr(dados, "BANCO_PIPELINE", _banco_do_mapa(tmp_path))
+    agente_real = auth.Usuario("c@x.org", "Cris", "agente", ds="VI", bairros=("BOA VIAGEM",))
+    agente_vis = auth.entrar_visitante("agente")
+    assert "mapa" in dados.armadilhas_da_area(agente_real).columns
+    assert "mapa" not in dados.armadilhas_da_area(agente_vis).columns
+    assert {"lat", "lon"} <= set(dados.cadastro_edl(agente_real).columns)
+    assert not {"lat", "lon", "logradouro"} & set(dados.cadastro_edl(agente_vis).columns)
+    for tabela in dados.AUDITORIA_SEM_EXEMPLOS_PARA_VISITANTE:
+        assert dados.auditoria_exemplos(tabela, auth.entrar_visitante("gestor")).empty
 
 
 def test_auditoria_da_pagina_qualidade_respeita_o_recorte(tmp_path, monkeypatch):

@@ -142,6 +142,45 @@ def test_banco_recortado_isola_gerente_e_agente(sqlite_teste):
         db_agente.fechar()
 
 
+def test_visitante_recebe_copia_sem_coordenadas_nem_auditoria(sqlite_teste, monkeypatch):
+    monkeypatch.delenv("MIRAVEC_DEMO", raising=False)
+    with sqlite3.connect(sqlite_teste) as con:
+        con.execute("CREATE TABLE armadilhas (id_ovt TEXT, ds TEXT, bairro TEXT, lat REAL, lon REAL, "
+                    "lat_texto TEXT, logradouro TEXT)")
+        con.execute("INSERT INTO armadilhas VALUES ('BVG6001', 'VI', 'BOA VIAGEM', -8.12, -34.9, "
+                    "'8 07 12 S', 'Rua X, 10')")
+        con.execute("CREATE TABLE auditoria_coordenadas_ovt (id_ovt TEXT, valor_original TEXT)")
+        con.execute("INSERT INTO auditoria_coordenadas_ovt VALUES ('BVG6001', '-8.12 | -34.9')")
+        con.commit()
+
+    gestor_visitante = auth.entrar_visitante("gestor")
+    db = BancoRecortadoSQLite(sqlite_teste, gestor_visitante)
+    try:
+        assert db._gestor is None            # nunca o arquivo inteiro: sempre a copia em memoria
+        tabelas = db.listar_tabelas()
+        assert {"leituras", "indices_bairro", "armadilhas"} <= set(tabelas)
+        assert "auditoria_coordenadas_ovt" not in tabelas and "miravec_usuarios" not in tabelas
+        assert [c["coluna"] for c in db.descrever_tabela("armadilhas")] == ["id_ovt", "ds", "bairro"]
+        assert db.consultar("SELECT COUNT(*) AS n FROM leituras") == [{"n": 4}]   # Recife inteiro
+        for sql in ("SELECT lat FROM armadilhas", "SELECT * FROM auditoria_coordenadas_ovt",
+                    "DELETE FROM leituras", f"ATTACH DATABASE '{sqlite_teste}' AS tudo"):
+            with pytest.raises(sqlite3.DatabaseError):
+                db.consultar(sql)
+    finally:
+        db.fechar()
+
+    # quem tem conta de gestor continua lendo o arquivo inteiro, com as coordenadas
+    db_conta = BancoRecortadoSQLite(sqlite_teste, auth.Usuario("a@x.org", "Ana", "gestor"))
+    assert db_conta.consultar("SELECT lat FROM armadilhas") == [{"lat": -8.12}]
+
+    agente_visitante = auth.entrar_visitante("agente")
+    db_agente = BancoRecortadoSQLite(sqlite_teste, agente_visitante)
+    try:
+        assert {r["bairro"] for r in db_agente.consultar("SELECT * FROM leituras")} == {"BOA VIAGEM"}
+    finally:
+        db_agente.fechar()
+
+
 def test_assistente_gera_sql_limpo_e_explica(monkeypatch):
     monkeypatch.setenv("MODELO", "modelo-teste-env")
     fake = _EnviarFakeDeepSeek(

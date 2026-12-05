@@ -52,11 +52,17 @@ def usuario_atual() -> auth.Usuario | None:
     if time.time() - st.session_state.get("ultimo_uso", 0) > INATIVIDADE_S:
         sair("Sessão encerrada depois de 30 minutos sem uso. Entre de novo.")
         return None
-    # perfil e ativo relidos do banco: desativar ou mudar o perfil vale na hora
-    u = auth.recarregar(banco(), u.email)
-    if not u:
-        sair("Seu acesso foi desativado.")
-        return None
+    if u.visitante:
+        # o visitante nao tem conta para reler; se o modo visitante foi desligado, sai
+        if not auth.demo_ligado():
+            sair("O modo visitante foi desligado neste servidor.")
+            return None
+    else:
+        # perfil e ativo relidos do banco: desativar ou mudar o perfil vale na hora
+        u = auth.recarregar(banco(), u.email)
+        if not u:
+            sair("Seu acesso foi desativado.")
+            return None
     st.session_state.usuario = u
     st.session_state.ultimo_uso = time.time()
     return u
@@ -68,9 +74,22 @@ def sair(aviso: str | None = None) -> None:
         st.session_state.aviso = aviso
 
 
-def conferencias() -> pd.DataFrame:
-    return pd.DataFrame(banco().consultar("SELECT chave, status, nota, email, quando FROM miravec_conferencias"),
-                        columns=["chave", "status", "nota", "email", "quando"])
+COLUNAS_CONFERENCIA = ["chave", "status", "nota", "email", "quando"]
+
+
+def conferencias(u: auth.Usuario) -> pd.DataFrame:
+    gravadas = pd.DataFrame(banco().consultar("SELECT chave, status, nota, email, quando FROM miravec_conferencias"),
+                            columns=COLUNAS_CONFERENCIA)
+    if not u.visitante:
+        return gravadas
+    # O visitante ve que a equipe ja conferiu, mas nao quem foi nem o que escreveu.
+    # As respostas dele ficam so na sessao e somem quando ele sai.
+    gravadas = gravadas.assign(email="equipe da GEVACZ", nota="")
+    proprias = pd.DataFrame(st.session_state.get("conferencias_visitante", []), columns=COLUNAS_CONFERENCIA)
+    if proprias.empty:
+        return gravadas
+    return (pd.concat([gravadas, proprias], ignore_index=True)
+            .drop_duplicates("chave", keep="last").reset_index(drop=True))
 
 
 # --- Telas de acesso -----------------------------------------------------------
@@ -83,22 +102,20 @@ def tela_login() -> None:
         if st.session_state.get("aviso"):
             st.info(st.session_state.pop("aviso"))
         if auth.demo_ligado():
-            st.markdown("**Acesso de demonstração**")
-            st.caption("Sem senha. Os três perfis veem os mesmos dados com recortes diferentes: "
-                       "o Recife inteiro, um distrito e os bairros de um agente.")
-            rotulos = {"gestor": "Gestor  \nRecife inteiro", "gerente_ds": "Gerente  \nDS VI",
-                       "agente": "Agente  \nBoa Viagem"}
-            colunas = st.columns(len(auth.CONTAS_DEMO))
-            for col, (email_demo, _, perfil, _, _) in zip(colunas, auth.CONTAS_DEMO):
-                if col.button(rotulos[perfil], key=f"demo_{perfil}", use_container_width=True):
+            st.markdown("**Conhecer sem conta: modo visitante**")
+            st.caption("Escolha de que ponto de vista quer ver o app. É só leitura: nada do que você "
+                       "fizer é gravado, e as armadilhas aparecem em posição aproximada.")
+            perspectivas = auth.PERSPECTIVAS_VISITANTE
+            colunas = st.columns(len(perspectivas))
+            for col, (perfil, (papel, recorte, _, _)) in zip(colunas, perspectivas.items()):
+                if col.button(f"{papel}  \n{recorte}", key=f"visitante_{perfil}", use_container_width=True):
                     try:
-                        st.session_state.usuario = auth.entrar_demo(banco(), email_demo)
+                        st.session_state.usuario = auth.entrar_visitante(perfil)
                         st.session_state.ultimo_uso = time.time()
                         st.rerun()
                     except auth.ErroLogin as e:
                         st.error(str(e))
             st.markdown("**Ou entre com a sua conta**")
-            st.caption("Contas reais usam e-mail e senha abaixo (contas `@miravec.demo` entram pelos botões acima).")
         with st.form("login"):
             email = st.text_input("E-mail", autocomplete="username")
             senha = st.text_input("Senha", type="password", autocomplete="current-password")
@@ -157,7 +174,7 @@ def pagina_visao() -> None:
     u = st.session_state.usuario
     st.header("Visão geral" if u.perfil == "gestor" else f"Meu distrito: DS {u.ds}")
     st.caption(f"Recorte: {u.area}")
-    i = dados.indicadores(u, conferencias())
+    i = dados.indicadores(u, conferencias(u))
     c = st.columns(4)
     variacao = None
     if i["ido_mes"] and i["ido_ano_anterior"]:
@@ -278,10 +295,11 @@ def pagina_area() -> None:
         t = t[t["ponto quente sem EDL"]]
     elif filtro == "só sem leitura":
         t = t[t["situação"] != "lida"]
-    st.dataframe(t, hide_index=True, use_container_width=True,
-                 column_config={"mapa": st.column_config.LinkColumn("mapa", display_text="abrir"),
-                                "ovos": st.column_config.NumberColumn(format="%d"),
-                                "ano": st.column_config.NumberColumn(format="%d")})
+    config = {"ovos": st.column_config.NumberColumn(format="%d"),
+              "ano": st.column_config.NumberColumn(format="%d")}
+    if "mapa" in t.columns:
+        config["mapa"] = st.column_config.LinkColumn("mapa", display_text="abrir")
+    st.dataframe(t, hide_index=True, use_container_width=True, column_config=config)
     st.download_button("Baixar para levar a campo (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
                        "minha_area.csv", "text/csv")
 
@@ -290,7 +308,7 @@ def pagina_pendencias() -> None:
     u = st.session_state.usuario
     st.header("Conferir na origem")
     st.caption(f"Recorte: {u.area} · leituras que o pipeline não decide sozinho; confira na planilha e responda")
-    p = dados.pendencias(u, conferencias())
+    p = dados.pendencias(u, conferencias(u))
     if p.empty:
         st.success("Nenhuma pendência no seu recorte.")
         return
@@ -316,9 +334,15 @@ def pagina_pendencias() -> None:
         chave = st.selectbox("Pendência", list(rotulos), format_func=rotulos.get)
         status = st.radio("O que você encontrou", STATUS)
         nota = st.text_input("Observação (opcional)", max_chars=300)
+        if u.visitante:
+            st.caption("Modo visitante: a sua resposta aparece na tabela enquanto você navega, "
+                       "mas não é gravada e some quando você sai.")
         if st.form_submit_button("Registrar", type="primary"):
-            banco().executar("INSERT INTO miravec_conferencias VALUES (?, ?, ?, ?, ?)",
-                             (chave, status, nota.strip() or None, u.email, agora()))
+            resposta = (chave, status, nota.strip() or None, u.email, agora())
+            if u.visitante:
+                st.session_state.setdefault("conferencias_visitante", []).append(resposta)
+            else:
+                banco().executar("INSERT INTO miravec_conferencias VALUES (?, ?, ?, ?, ?)", resposta)
             st.success("Registrado.")
             st.rerun()
 
@@ -386,6 +410,13 @@ def pagina_usuarios() -> None:
 def pagina_conta() -> None:
     u = st.session_state.usuario
     st.header("Minha conta")
+    if u.visitante:
+        st.write(f"**{u.nome}** · sem conta")
+        st.write(f"Vendo como: {u.perfil_nome} · Recorte: {u.area}")
+        st.info("No modo visitante não há conta, senha nem dados seus guardados. "
+                "Para trocar de perspectiva, saia e escolha outra na tela de entrada. "
+                "Quem é da GEVACZ recebe uma conta do gestor e entra com e-mail e senha.")
+        return
     st.write(f"**{u.nome}** · {u.email}")
     st.write(f"Perfil: {u.perfil_nome} · Recorte: {u.area}")
     if auth.eh_demo(u.email):
@@ -460,6 +491,9 @@ def pagina_mapa() -> None:
     u = st.session_state.usuario
     st.header("Mapa")
     st.caption(f"Recorte: {u.area} · coletas de {dados.janela_do_mapa()}")
+    if u.visitante:
+        st.caption("Modo visitante: cada ponto está no centro de um quadrado de cerca de 110 m, não na casa. "
+                   "As distâncias e a cobertura usam a posição real, calculada antes pelo pipeline.")
     ovt, edl = dados.mapa_interativo(u)
     if ovt.empty and edl.empty:
         st.warning("Nenhum ponto no seu recorte.")
@@ -700,18 +734,23 @@ def pagina_contexto() -> None:
 
 
 @st.cache_resource
-def _banco_assistente_sqlite(perfil: str, ds: str | None, bairros: tuple[str, ...]) -> BancoRecortadoSQLite:
-    u_recorte = auth.Usuario(email="recorte@miravec", nome="recorte", perfil=perfil, ds=ds, bairros=bairros)
+def _banco_assistente_sqlite(perfil: str, ds: str | None, bairros: tuple[str, ...],
+                             visitante: bool = False) -> BancoRecortadoSQLite:
+    u_recorte = auth.Usuario(email="recorte@miravec", nome="recorte", perfil=perfil, ds=ds, bairros=bairros,
+                             visitante=visitante)
     return BancoRecortadoSQLite(dados.BANCO_PIPELINE, u_recorte, limite=50)
 
 
+def _pode_usar_neon(u: auth.Usuario) -> bool:
+    return u.perfil == "gestor" and not u.visitante and bool(os.environ.get("NEON_LEITURA"))
+
+
 def _obter_banco_assistente(u: auth.Usuario, fonte_escolhida: str):
-    if u.perfil == "gestor" and fonte_escolhida == "Banco Neon (PostgreSQL)":
+    if _pode_usar_neon(u) and fonte_escolhida == "Banco Neon (PostgreSQL)":
         # só o papel de leitura: a URL do DATABASE_URL escreve no banco e lê as senhas
-        url_neon = os.environ.get("NEON_LEITURA")
-        if url_neon:
-            return BancoComLimite(url_neon, limite=50)
-    return _banco_assistente_sqlite(u.perfil, u.ds, u.bairros)
+        return BancoComLimite(os.environ["NEON_LEITURA"], limite=50)
+    # o visitante sempre cai aqui: uma copia em memoria, sem coordenadas nem enderecos
+    return _banco_assistente_sqlite(u.perfil, u.ds, u.bairros, u.visitante)
 
 
 def pagina_assistente() -> None:
@@ -722,9 +761,15 @@ def pagina_assistente() -> None:
         f"Recorte: {u.area} · modo **somente leitura** (mesma base e regras do servidor MCP em `mcp_server/`)"
     )
 
+    if u.visitante:
+        st.caption("Modo visitante: o agente consulta uma cópia em memória do seu recorte, "
+                   "sem coordenadas nem endereços das armadilhas.")
+        if not auth.ia_liberada(u):
+            st.info("O Assistente IA está desligado para visitantes neste servidor.")
+            return
+
     fonte_escolhida = "Banco analítico MIRAVEC (SQLite)"
-    url_neon = os.environ.get("NEON_LEITURA")
-    if u.perfil == "gestor" and url_neon:
+    if _pode_usar_neon(u):
         opcoes = ["Banco analítico MIRAVEC (SQLite)", "Banco Neon (PostgreSQL)"]
         padrao = 0 if dados.BANCO_PIPELINE.exists() else 1
         fonte_escolhida = st.radio("Fonte consultada pelo agente", opcoes, index=padrao, horizontal=True)
@@ -786,9 +831,10 @@ def pagina_assistente() -> None:
     if chave_hist not in st.session_state:
         st.session_state[chave_hist] = []
 
-    limite_dia = auth.limite_ia_dia()
+    limite_dia = auth.limite_ia(u)
     usadas = auth.uso_ia_hoje(banco(), u.email) if limite_dia > 0 else 0
-    cota_txt = f" · perguntas hoje: {usadas}/{limite_dia}" if limite_dia > 0 else ""
+    quem = "de todos os visitantes" if u.visitante else "hoje"
+    cota_txt = f" · perguntas {quem}: {usadas}/{limite_dia}" if limite_dia > 0 else ""
     st.caption(f"Modelo ativo: `{modelo}` · dialeto: `{db.dialeto}`{cota_txt}")
 
     atingiu_limite = limite_dia > 0 and usadas >= limite_dia
@@ -823,10 +869,16 @@ def pagina_assistente() -> None:
                         st.dataframe(pd.DataFrame(msg["dados"]), hide_index=True, use_container_width=True)
 
     if atingiu_limite:
-        st.warning(
-            f"Você atingiu o limite diário de {limite_dia} perguntas ao Assistente IA. "
-            "Tente novamente amanhã ou peça ao gestor para ajustar `MIRAVEC_IA_LIMITE_DIA`."
-        )
+        if u.visitante:
+            st.warning(
+                f"Os visitantes já usaram hoje as {limite_dia} perguntas ao Assistente IA "
+                "reservadas para o modo visitante. Volte amanhã: o restante do app continua aberto."
+            )
+        else:
+            st.warning(
+                f"Você atingiu o limite diário de {limite_dia} perguntas ao Assistente IA. "
+                "Tente novamente amanhã ou peça ao gestor para ajustar `MIRAVEC_IA_LIMITE_DIA`."
+            )
         return
 
     pergunta = st.chat_input("Faça uma pergunta em português sobre os dados do seu recorte...") or pergunta_sugerida
@@ -1028,12 +1080,16 @@ def pagina_qualidade() -> None:
                      use_container_width=True)
         rotulo_para_tabela = dict(zip(a["O que o pipeline alterou"], a["tabela"]))
         escolha = st.selectbox("Ver exemplos de", list(rotulo_para_tabela))
-        ex = dados.auditoria_exemplos(rotulo_para_tabela[escolha], u)
-        if len(ex):
+        tabela_escolhida = rotulo_para_tabela[escolha]
+        ex = dados.auditoria_exemplos(tabela_escolhida, u)
+        if u.visitante and tabela_escolhida in dados.AUDITORIA_SEM_EXEMPLOS_PARA_VISITANTE:
+            st.info("No modo visitante estes exemplos ficam ocultos: eles mostram a coordenada e a "
+                    "anotação originais da planilha, que localizam o imóvel. A contagem acima é a mesma.")
+        elif len(ex):
             st.dataframe(tracos(ex), hide_index=True, use_container_width=True)
             st.caption(f"Primeiras {len(ex)} linhas do recorte ({u.area})."
                        + (" A tabela completa está no banco, em `data/processed/miravec.sqlite`."
-                          if u.perfil == "gestor" else ""))
+                          if u.perfil == "gestor" and not u.visitante else ""))
         else:
             st.info("Nenhum valor deste tipo foi alterado no seu recorte.")
 
@@ -1261,7 +1317,7 @@ def aviso_preparo(u: auth.Usuario, p: preparo.Preparo) -> None:
         st.rerun()
     st.error("Não foi possível gerar os dados a partir do Neon. As páginas de dados ficam vazias até "
              "isso ser resolvido." + ("" if u.perfil == "gestor" else " Avise o gestor da GEVACZ."))
-    if u.perfil == "gestor":
+    if u.perfil == "gestor" and not u.visitante:
         with st.expander("Fim da saída do pipeline"):
             st.code("\n".join(p.saida) or "(sem saída)", language="text")
         if st.button("Tentar de novo"):
@@ -1277,12 +1333,12 @@ def main() -> None:
     if not u:
         tela_login()
         return
-    if u.trocar_senha and not auth.eh_demo(u.email):
+    if u.trocar_senha and not u.visitante and not auth.eh_demo(u.email):
         tela_trocar_senha(u, obrigatoria=True)
         return
     with st.sidebar:
         st.markdown(f"**{u.nome}**  \n{u.perfil_nome} · {u.area}")
-        if st.button("Sair", use_container_width=True):
+        if st.button("Sair" if not u.visitante else "Sair do modo visitante", use_container_width=True):
             sair("Você saiu.")
             st.rerun()
         try:
@@ -1290,12 +1346,17 @@ def main() -> None:
             st.caption(f"Dados do pipeline de {str(e.get('fim', ''))[:16]} · fonte: {e.get('fonte', '?')}")
         except dados.SemDados:
             pass
-        st.caption(f"Usuários em: {banco().onde}")
+        if not u.visitante:
+            st.caption(f"Usuários em: {banco().onde}")
+    if u.visitante:
+        st.info(f"**Modo visitante**, vendo como {u.perfil_nome[0].lower()}{u.perfil_nome[1:]} ({u.area}). Só leitura: nada do que "
+                "você fizer é gravado, e as armadilhas aparecem em posição aproximada, para não "
+                "identificar as casas onde estão (LGPD).", icon=":material/visibility:")
     if p is not None:
         aviso_preparo(u, p)
     # so as paginas do perfil entram no menu; as outras nem existem para ele
     paginas = [st.Page(PAGINAS[k][0], title=PAGINAS[k][1], icon=PAGINAS[k][2], url_path=k)
-               for k in auth.PAGINAS_POR_PERFIL[u.perfil]]
+               for k in auth.paginas(u)]
     try:
         st.navigation(paginas).run()
     except dados.SemDados as e:

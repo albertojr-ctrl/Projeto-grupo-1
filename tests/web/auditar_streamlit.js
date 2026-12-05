@@ -6,8 +6,8 @@
 //   2. rode:         cd tests/web && npm install && node auditar_streamlit.js
 //      outro endereço: MIRAVEC_URL=https://...streamlit.app node auditar_streamlit.js
 //
-// Entra pelos três botões de demonstração (gestor, gerente do DS VI, agente de
-// Boa Viagem), abre cada tela do menu e roda o axe com as regras WCAG 2.0, 2.1 e
+// Entra pelos três botões do modo visitante (gestor, gerente do DS VI, agente de
+// Boa Viagem; a tela Usuários só existe para quem tem conta), abre cada tela do menu e roda o axe com as regras WCAG 2.0, 2.1 e
 // 2.2 nos níveis A e AA. Grava em docs/acessibilidade/streamlit/: axe.json e
 // resumo.md. Sai com código 1 se houver violação séria ou crítica.
 const { chromium } = require("playwright");
@@ -81,7 +81,7 @@ async function auditar(pagina, rotulo, resultados) {
     "# Auditoria de acessibilidade do app Streamlit (axe-core)", "",
     `Gerado por \`tests/web/auditar_streamlit.js\` em ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC, ` +
     `contra ${URL_APP}. Regras WCAG 2.0, 2.1 e 2.2, níveis A e AA (${REGRAS.join(", ")}).`, "",
-    `**${resultados.length} telas auditadas** (login + todas as telas do menu nos três perfis de demonstração). ` +
+    `**${resultados.length} telas auditadas** (login + todas as telas do menu nas três perspectivas do modo visitante). ` +
     `**${Object.keys(porRegra).length} regra(s) violada(s)**, ${serias.length} de impacto sério ou crítico.`, "",
     "| Tela | Violações | Regras aprovadas |", "|---|---|---|",
     ...resultados.map((r) => `| ${r.tela} | ${r.violacoes.reduce((s, v) => s + v.ocorrencias, 0)} | ${r.aprovadas} |`), "",
