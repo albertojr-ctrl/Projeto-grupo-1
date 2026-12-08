@@ -148,14 +148,16 @@ em `docs/validacao/`) é o que fecha o épico.
 
 Com o app migrado para o Streamlit, a mesma auditoria foi refeita nele. Com o app no ar
 (`streamlit run streamlit_app.py`), `cd tests/web && node auditar_streamlit.js` entra pelos
-três botões de demonstração (gestor, gerente do DS VI, agente de Boa Viagem), abre cada tela
-do menu e roda o axe-core com as regras WCAG 2.0, 2.1 e 2.2 (A e AA). Para auditar o app
-publicado: `MIRAVEC_URL=https://...streamlit.app node auditar_streamlit.js`. O relatório fica
-em `docs/acessibilidade/streamlit/` (`resumo.md` e `axe.json`), e o script sai com erro se
+três botões do modo visitante (gestor, gerente do DS VI, agente de Boa Viagem; a tela Usuários
+só existe para quem tem conta), abre cada tela do menu e roda o axe-core com as regras
+WCAG 2.0, 2.1 e 2.2 (A e AA). Para auditar o app publicado:
+`MIRAVEC_URL=https://...streamlit.app node auditar_streamlit.js`. O relatório fica em
+`docs/acessibilidade/streamlit/` (`resumo.md` e `axe.json`), e o script sai com erro se
 houver violação séria ou crítica.
 
-Resultado final: **30 telas, nenhuma violação**. Rodado sobre a cópia pública do banco, a mesma
-que o Streamlit Community Cloud lê.
+Resultado final: **30 telas, nenhuma violação**. Rodado sobre o `data/processed/miravec.sqlite`
+gerado pelo pipeline (a antiga cópia pública foi removida do Git por LGPD; no Streamlit
+Community Cloud o banco é gerado sob demanda a partir do Neon via `src/app/preparo.py`).
 
 As rodadas anteriores acharam três problemas de contraste, todos corrigidos:
 

@@ -4,18 +4,21 @@ Por onde começar, conforme o que você quer.
 
 | Quero... | Leia |
 |---|---|
-| Entender o projeto em 5 minutos | `../README.md` |
-| Rodar o projeto | `COMO-EXECUTAR.md` |
-| Ver como as peças se ligam (ETL, Neon, pipeline, app) | `arquitetura.md` |
-| Entender cada etapa do pipeline, cada regra e as fontes externas | `pipeline.md` |
-| Entender o app com login, os perfis e a segurança | `app.md` |
-| Saber o que significa cada coluna e cada tabela | `dicionario-de-dados.md` |
-| Saber por que um dado foi tratado de tal jeito | `DECISOES-DE-LIMPEZA.md` |
-| Ver o que foi feito com IA e como cada resultado foi conferido | `REGISTRO-IA.md` |
-| Mudar o código sem quebrar nada; o que não vai para o git | `repositorio.md` |
-| Saber o que vem depois (publicar, login por e-mail, chuva por bairro, LGPD) | `roadmap.md` |
-| Ver a acessibilidade medida (contraste, daltonismo, auditoria) | `acessibilidade.md` |
-| Aplicar o teste com usuário da GEVACZ | `validacao/roteiro-teste-gevacz.md` |
+| Entender o projeto em 5 minutos | [../README.md](../README.md) |
+| Rodar o projeto | [COMO-EXECUTAR.md](COMO-EXECUTAR.md) |
+| Ver como as peças se ligam (ETL, Neon, pipeline, app, MCP) | [arquitetura.md](arquitetura.md) |
+| Entender a Camada 1 de ETL (Prefect, MongoDB, PySpark e Neon) | [../src/etl/README.md](../src/etl/README.md) |
+| Entender cada etapa do pipeline, cada regra e as fontes externas | [pipeline.md](pipeline.md) |
+| Entender o app com login, os perfis e a segurança | [app.md](app.md) |
+| Entender o servidor MCP (FastMCP) e o Assistente IA (DeepSeek) | [mcp-agente.md](mcp-agente.md) |
+| Saber o que significa cada coluna e cada tabela | [dicionario-de-dados.md](dicionario-de-dados.md) |
+| Saber por que um dado foi tratado de tal jeito | [DECISOES-DE-LIMPEZA.md](DECISOES-DE-LIMPEZA.md) |
+| Ver o que foi feito com IA e como cada resultado foi conferido | [REGISTRO-IA.md](REGISTRO-IA.md) |
+| Consultar o roteiro técnico da apresentação (SR2) | [roteiro-slides-sr2.md](roteiro-slides-sr2.md) |
+| Mudar o código sem quebrar nada; o que não vai para o git | [repositorio.md](repositorio.md) |
+| Saber o que vem depois (publicar, login por e-mail, chuva por bairro, LGPD) | [roadmap.md](roadmap.md) |
+| Ver a acessibilidade medida (contraste, daltonismo, auditoria) | [acessibilidade.md](acessibilidade.md) |
+| Aplicar o teste com usuário da GEVACZ | [validacao/roteiro-teste-gevacz.md](validacao/roteiro-teste-gevacz.md) |
 
 ## Glossário
 

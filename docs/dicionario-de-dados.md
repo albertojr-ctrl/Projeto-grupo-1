@@ -149,11 +149,11 @@ As duas bases **não têm chave em comum**: a junção é espacial e temporal.
 |---|---|---|---|---|
 | `monitoramento` | Neon | célula de ciclo da planilha | arquivo, aba, linha, ano, ciclo, distrito, bairro, id_ovt, numero_ovos, observacao, data_campo, data_leitura, data_digitacao, data_envio_ds | ETL-GEVACZ |
 | `cadastro` | Neon | armadilha | id_ovt, latitude, longitude (e latitude_texto, longitude_texto, com a correção do item 29 de `DECISOES-DE-LIMPEZA.md`) | ETL-GEVACZ |
-| `miravec_planilha_edl` | Neon | célula preenchida | aba, linha, coluna, valor (texto, como na planilha) | `python -m pipeline.extracao.neon carregar` |
-| `miravec_planilha_edl_abas` | Neon | aba | aba, n_linhas, n_colunas, arquivo | `python -m pipeline.extracao.neon carregar` |
-| `miravec_shapefiles` | Neon | feição | grupo (edl, bairros), arquivo, ordem, atributos (JSON), wkt, crs | `python -m pipeline.extracao.neon carregar` |
-| `miravec_cargas` | Neon | arquivo de origem | carregado_em, arquivo, sha256, bytes | `python -m pipeline.extracao.neon carregar` |
-| `miravec_externas` | Neon | resposta de API | fonte, arquivo, url (sem token), baixado_em, sha256, bytes, licenca, conteudo (bytes) | `python -m pipeline.extracao.externas --neon` |
+| `miravec_planilha_edl` | Neon | célula preenchida | aba, linha, coluna, valor (texto, como na planilha) | `PYTHONPATH=src python -m pipeline.extracao.neon carregar` |
+| `miravec_planilha_edl_abas` | Neon | aba | aba, n_linhas, n_colunas, arquivo | `PYTHONPATH=src python -m pipeline.extracao.neon carregar` |
+| `miravec_shapefiles` | Neon | feição | grupo (edl, bairros), arquivo, ordem, atributos (JSON), wkt, crs | `PYTHONPATH=src python -m pipeline.extracao.neon carregar` |
+| `miravec_cargas` | Neon | arquivo de origem | carregado_em, arquivo, sha256, bytes | `PYTHONPATH=src python -m pipeline.extracao.neon carregar` |
+| `miravec_externas` | Neon | resposta de API | fonte, arquivo, url (sem token), baixado_em, sha256, bytes, licenca, conteudo (bytes) | `PYTHONPATH=src python -m pipeline.extracao.externas --neon` |
 | `pendencias_leituras` | SQLite e CSV | leitura × motivo | fonte, ano, ciclo, ds, id_ovt, n_ovos, obs, datas, motivo | pipeline |
 | `auditoria_datas_processo` | SQLite e CSV | leitura × campo | campo (dt_leitura ou dt_dig), valor_original, regra | pipeline |
 | `catalogo` | SQLite e CSV | tabela | tabela, camada, grão, descrição, linhas | pipeline |
@@ -164,7 +164,7 @@ de leitura ou de digitação anterior à coleta vira NA (63 em 2026); o original
 
 ## 8. Fontes externas e tabelas de contexto
 
-Baixadas por `python -m pipeline.extracao.externas`; o pipeline lê a resposta guardada.
+Baixadas por `PYTHONPATH=src python -m pipeline.extracao.externas`; o pipeline lê a resposta guardada.
 
 | Fonte | Licença ou condição | Frequência | Grão | Cobertura |
 |---|---|---|---|---|

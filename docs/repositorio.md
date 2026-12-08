@@ -47,8 +47,8 @@ commitado por engano, **troque a senha no Neon** (apagar o commit não basta).
 ## 3. Checklist antes de enviar uma mudança
 
 ```bash
-python -m pytest -q                       # 46 testes do pipeline e 12 do app, sem dados nem rede
-python -m pipeline --forcar               # as 11 verificações passam?
+python -m pytest -q                       # 102 testes passando sem dados nem rede (60 pipeline, 26 app, 16 MCP)
+python main.py --forcar                   # as 11 verificações passam?
 python tests/conferencia_manual_indices.py   # se mexeu em cálculo: IPO e IDO à mão
 python tests/comparar_neon_planilhas.py      # se mexeu na leitura do Neon
 ```
@@ -56,7 +56,7 @@ python tests/comparar_neon_planilhas.py      # se mexeu na leitura do Neon
 E na documentação:
 
 - regra de tratamento nova ou mudada → item novo em `DECISOES-DE-LIMPEZA.md`;
-- tabela ou coluna nova → `docs/dicionario-de-dados.md` e `CATALOGO` em `pipeline/carga.py`;
+- tabela ou coluna nova → `docs/dicionario-de-dados.md` e `CATALOGO` em `src/pipeline/carga.py`;
 - página ou perfil novo no app → `docs/app.md`;
 - como rodar mudou → `COMO-EXECUTAR.md`.
 
@@ -68,13 +68,10 @@ E na documentação:
   `Corrige bairro das leituras antigas vindas do Neon (5.986 leituras)`.
 - Pull request com: o que mudou, como foi testado, número antes e depois quando muda resultado.
 
-## 5. Automação sugerida (GitHub Actions)
+## 5. Automação (GitHub Actions)
 
-1. **Testes a cada push:** instalar o Python e rodar `python -m pytest -q` (não precisam das
-   planilhas nem de rede; os que precisam são pulados).
-2. **Pipeline agendado** (quando o app estiver hospedado): uma vez por dia, com o
-   `DATABASE_URL` nos segredos do repositório: `python -m pipeline.extracao.externas --neon`
-   e depois `python -m pipeline --fonte neon`.
+1. **Ativo — testes a cada push e pull request:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) instala as dependências e roda `python -m pytest -q` automaticamente (não precisa das planilhas nem de rede; os testes que precisam são pulados).
+2. **Próximo passo — pipeline agendado:** uma vez por dia, com o `DATABASE_URL` nos segredos do repositório: `PYTHONPATH=src python -m pipeline.extracao.externas --neon` e depois `python main.py --fonte neon`.
 
 ## 6. Versões
 

@@ -1,7 +1,8 @@
 # Arquitetura do MIRAVEC
 
 Como as peças se ligam, de onde vem cada dado e para onde ele vai. Para rodar, veja
-`COMO-EXECUTAR.md`. Para o detalhe de cada etapa, `docs/pipeline.md` e `docs/app.md`.
+[COMO-EXECUTAR.md](COMO-EXECUTAR.md). Para o detalhe de cada etapa, [pipeline.md](pipeline.md),
+[app.md](app.md) e [mcp-agente.md](mcp-agente.md).
 
 ---
 
@@ -32,7 +33,7 @@ flowchart LR
     P2["Georreferenciamento<br/>das ovitrampas"]
     P3["Cadastro de EDL<br/>(8 abas) + shapefiles"]
   end
-  subgraph ETL["ETL-GEVACZ (Python + PySpark)<br/>repositório separado"]
+  subgraph ETL["Camada 1 — ETL (Prefect + PySpark)<br/>src/etl/"]
     M[("MongoDB Atlas<br/>bronze")]
     T["transform.py<br/>PySpark"]
   end
@@ -45,7 +46,7 @@ flowchart LR
   subgraph APIs["Fontes públicas"]
     A1["InfoDengue · Open-Meteo<br/>IBGE · INMET A301"]
   end
-  subgraph Pipeline["Pipeline em Python (este repositório)"]
+  subgraph Pipeline["Pipeline em Python (src/pipeline/)"]
     R1["1 extração"] --> R2["2 tratamento"] --> R3["3 índices"] --> R4["4 cobertura"]
     R4 --> R5["5 mapa"] --> R6["6 eficácia"] --> R7["7 contexto"] --> R8["8 carga"]
   end
@@ -58,7 +59,8 @@ flowchart LR
   B --> R1
   X --> R1
   R8 --> DB[("data/processed/<br/>miravec.sqlite")]
-  DB --> APP["App com login<br/>app/ (Streamlit)"]
+  DB --> APP["App com login + IA<br/>src/app/ (Streamlit)"]
+  DB --> MCP["Servidor MCP<br/>src/mcp_server/"]
   U <--> APP
   R8 --> REL["Relatório Quarto<br/>reports/"]
   R8 --> WEB["Página web<br/>miravec_app.html"]
@@ -66,11 +68,12 @@ flowchart LR
 
 | Peça | Linguagem | Onde está | O que faz |
 |---|---|---|---|
-| **ETL-GEVACZ** | Python, PySpark | repositório `GabrielRicardoA/ETL-GEVACZ` | Leva leituras e georreferenciamento das planilhas para o MongoDB (bronze) e, tipados, para o Neon (silver) |
-| **Carregador de cadastros** | Python | `pipeline/extracao/neon.py` (`carregar`) | Leva o que o ETL não carrega (cadastro de EDL e shapefiles) para o Neon, sem limpeza |
-| **Extrator das fontes externas** | Python | `pipeline/extracao/externas.py` | Baixa InfoDengue, Open-Meteo, IBGE e INMET e guarda a resposta bruta, com SHA-256 |
-| **Pipeline** | Python | `pipeline/` (`python -m pipeline`) | Lê do Neon (ou das planilhas), limpa, calcula, cruza com as fontes externas e grava o resultado num SQLite, com auditoria |
-| **App com login** | Python, Streamlit | `app/` | O produto: cada perfil (gestor, gerente de distrito, agente) entra e vê as tarefas do seu recorte |
+| **ETL-GEVACZ** | Python, PySpark, Prefect | `src/etl/` (origem: `GabrielRicardoA/ETL-GEVACZ`) | Leva leituras, georreferenciamento e APIs para o MongoDB (bronze) e, tipados, para o Neon (silver) |
+| **Carregador de cadastros** | Python | `src/pipeline/extracao/neon.py` (`carregar`) | Leva o que o ETL não carrega (cadastro de EDL e shapefiles) para o Neon, sem limpeza |
+| **Extrator das fontes externas** | Python | `src/pipeline/extracao/externas.py` | Baixa InfoDengue, Open-Meteo, IBGE e INMET e guarda a resposta bruta, com SHA-256 |
+| **Pipeline** | Python | `src/pipeline/` (`python main.py`) | Lê do Neon (ou das planilhas), limpa, calcula, cruza com as fontes externas e grava o resultado num SQLite, com auditoria |
+| **App com login + IA** | Python, Streamlit | `src/app/`, `streamlit_app.py` | O produto: cada perfil (gestor, gerente de distrito, agente) entra e vê as tarefas do seu recorte |
+| **Servidor MCP e Assistente IA** | Python, FastMCP, DeepSeek | `src/mcp_server/` | Expõe 5 ferramentas `@mcp.tool` em modo somente leitura e alimenta o Assistente IA no app |
 | **Relatório** | R, Quarto | `reports/relatorio-eda.qmd` | A análise exploratória escrita, com 7 gráficos; lê os CSV do pipeline (único código em R) |
 | **Notebook** | Python | `notebooks/` | Visualização exploratória da série |
 | **Página web** | HTML, Vega-Lite | `web/app_template.html` | Página estática com o mapa; gerada pelo pipeline |
@@ -90,7 +93,7 @@ A lista completa, com grão e descrição, sai a cada execução em
 
 ## 4. Fontes: Neon ou planilhas
 
-- `python -m pipeline --fonte neon` lê **tudo** do banco; a pasta `data/raw` nem
+- `python main.py --fonte neon` lê **tudo** do banco; a pasta `data/raw` nem
   precisa existir. É o modo que atende o critério de Engenharia de Dados (extrair de banco,
   não de arquivo).
 - `--fonte planilhas` lê `data/raw/` (modo sem internet).
@@ -104,15 +107,15 @@ duas leituras que o ETL grava errado).
 
 | Garantia | Como | Onde |
 |---|---|---|
-| Nenhum número digitado à mão | Tudo é calculado a cada execução | `pipeline/__main__.py` |
-| Só reprocessa o que mudou | SHA-256 de cada entrada (planilhas, Neon, APIs) e do código | `pipeline/carga.py` |
-| Resultado reproduzível com dado externo | O pipeline lê a resposta guardada das APIs, nunca a API | `pipeline/extracao/externas.py` |
+| Nenhum número digitado à mão | Tudo é calculado a cada execução | `src/pipeline/__main__.py` |
+| Só reprocessa o que mudou | SHA-256 de cada entrada (planilhas, Neon, APIs) e do código | `src/pipeline/carga.py` |
+| Resultado reproduzível com dado externo | O pipeline lê a resposta guardada das APIs, nunca a API | `src/pipeline/extracao/externas.py` |
 | Todo valor alterado tem rastro | Valor original, tratado e regra | `data/processed/auditoria/` |
-| O resultado é verificado | 11 verificações a cada execução; o manifesto só é gravado se todas passarem | `pipeline/qualidade.py` |
-| As regras estão testadas | 46 testes do pipeline e 12 do app (APIs testadas com respostas de exemplo, sem rede) | `tests/` |
+| O resultado é verificado | 11 verificações a cada execução com trava *Write-Audit-Publish*: bloqueia publicação de `miravec.sqlite`, CSVs, mapa, página web e manifesto se alguma regra falhar | `src/pipeline/qualidade.py` |
+| As regras estão testadas | 102 testes passando sem dados nem rede (60 do pipeline, 26 do app e 16 do MCP) + 3 condicionais | `tests/` |
 | O cálculo é reproduzível por outra via | IPO e IDO recalculados à mão nas células das planilhas; a versão em Python deu as mesmas tabelas que a antiga em R | `tests/conferencia_manual_indices.py`, `DECISOES` item 41 |
-| A análise resiste a teste | Placebo da eficácia; persistência dos pontos quentes | `pipeline/eficacia.py`, `pipeline/mapa.py` |
-| O que é duvidoso volta à origem | 288 pendências com motivo, respondidas pelo app | `pendencias_leituras`, `app/` |
+| A análise resiste a teste | Placebo da eficácia; persistência dos pontos quentes | `src/pipeline/analise/eficacia.py`, `src/pipeline/analise/mapa.py` |
+| O que é duvidoso volta à origem | 288 pendências com motivo, respondidas pelo app | `pendencias_leituras`, `src/app/` |
 | Credencial fora do código | `.env.local`, fora do git | `.gitignore` |
 
 ## 6. Decisões que moldaram a arquitetura

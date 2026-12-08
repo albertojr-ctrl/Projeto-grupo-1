@@ -1,19 +1,21 @@
 # O pipeline, etapa por etapa
 
-Um pacote Python, `pipeline/`, com um arquivo por etapa. Cada arquivo começa com um texto que
-diz o que a etapa faz e por quê; cada regra de tratamento é uma função com o nome da regra.
-O porquê de cada regra está em `DECISOES-DE-LIMPEZA.md` (citado como "item N").
+Um pacote Python, `src/pipeline/` (executado da raiz via `python main.py`), com um arquivo
+por etapa. Cada arquivo começa com um texto que diz o que a etapa faz e por quê; cada regra
+de tratamento é uma função com o nome da regra. O porquê de cada regra está em
+`DECISOES-DE-LIMPEZA.md` (citado como "item N").
 
 ```bash
-python -m pipeline                       # Neon se houver .env.local; senão, planilhas
-python -m pipeline --fonte neon          # tudo do banco; se o banco falhar, PARA
-python -m pipeline --fonte planilhas     # tudo de data/raw/ (sem internet)
-python -m pipeline --forcar              # roda mesmo que nada tenha mudado
-python -m pipeline --sem-externas        # sem InfoDengue, Open-Meteo, IBGE e INMET
+python main.py                                          # Neon se houver .env.local; senão, planilhas
+python main.py --fonte neon                             # tudo do banco; se o banco falhar, PARA
+python main.py --fonte planilhas                        # tudo de data/raw/ (sem internet)
+python main.py --forcar                                 # roda mesmo que nada tenha mudado
+python main.py --sem-externas                           # sem InfoDengue, Open-Meteo, IBGE e INMET
 
-python -m pipeline.extracao.externas     # baixa as fontes externas (precisa de internet)
-python -m pipeline.extracao.neon testar  # confere a ligação com o Neon
-python -m pipeline.extracao.neon carregar  # leva cadastro de EDL e shapefiles ao Neon
+PYTHONPATH=src python -m pipeline.extracao.externas     # baixa as fontes externas (precisa de internet)
+PYTHONPATH=src python -m pipeline.extracao.neon testar  # confere a ligação com o Neon
+PYTHONPATH=src python -m pipeline.extracao.neon carregar # leva cadastro de EDL e shapefiles ao Neon
+PYTHONPATH=src python -m pipeline.extracao.neon carregar-tudo  # leva também ovitrampas e histórico
 ```
 
 Tempo: cerca de 20 segundos (o pipeline em R levava uns 3 minutos). Cada execução grava
@@ -26,18 +28,18 @@ Tempo: cerca de 20 segundos (o pipeline em R levava uns 3 minutos). Cada execuç
 ```
  1 Extração    Neon (ou planilhas) + respostas guardadas das APIs      extracao/
  2 Tratamento  chaves, coordenadas, datas, contagens, cadastro de EDL  tratamento.py
- 3 Índices     IPO, IDO e tempo do processo                            indices.py
- 4 Cobertura   distância de cada armadilha à EDL mais próxima          cobertura.py
- 5 Mapa        pontos quentes, onde instalar, persistência, calor      mapa.py
- 6 Eficácia    diferença em diferenças, raio e placebo                 eficacia.py
- 7 Contexto    casos, chuva e população ao lado do IDO                 contexto.py
+ 3 Índices     IPO, IDO e tempo do processo                            analise/indices.py
+ 4 Cobertura   distância de cada armadilha à EDL mais próxima          analise/cobertura.py
+ 5 Mapa        pontos quentes, onde instalar, persistência, calor      analise/mapa.py
+ 6 Eficácia    diferença em diferenças, raio e placebo                 analise/eficacia.py
+ 7 Contexto    casos, chuva e população ao lado do IDO                 analise/contexto.py
  8 Carga       verificações, auditoria, SQLite, CSV, página, manifesto qualidade.py, carga.py, saidas.py
 ```
 
 Todas as regras numéricas (raio de 500 m, janela de 90 dias, tolerância de 60 dias...) estão em
-**`pipeline/config.py`**, num lugar só. Mudar um número ali muda o resultado: registre o motivo.
+**`src/pipeline/config.py`**, num lugar só. Mudar um número ali muda o resultado: registre o motivo.
 
-## Arquivos
+## Arquivos (`src/pipeline/`)
 
 | Arquivo | Papel | Funções principais |
 |---|---|---|
@@ -48,11 +50,11 @@ Todas as regras numéricas (raio de 500 m, janela de 90 dias, tolerância de 60 
 | `extracao/neon.py` | Lê o Neon; carrega cadastros no Neon | `extrair`, `extrair_cadastros`, `carregar_cadastros`, `testar` |
 | `extracao/externas.py` | Baixa e lê InfoDengue, Open-Meteo, IBGE, INMET | `baixar`, `carregar`, `ler_infodengue`, `ler_openmeteo`, `ler_ibge_bairros`, `ler_inmet_json`, `ler_inmet_csv` |
 | `tratamento.py` | Uma função por regra de limpeza | `corrigir_ano_coleta`, `remover_duplicadas`, `limpar_contagens`, `validar_datas_processo`, `preparar_geo`, `preparar_edl`, `completar_coord_shapefile`, `pendencias_leituras` |
-| `indices.py` | IPO, IDO e atraso | `calcular_indices`, `serie_mensal`, `resumir_latencia` |
-| `cobertura.py` | Ovitrampa × EDL | `calcular_cobertura`, `bairros_com_edl_oculta`, `confiabilidade_por_ds` |
-| `mapa.py` | Ponto quente, ranking, persistência, calor, GeoJSON | `armadilhas_no_periodo`, `prioridade_bairros`, `persistencia`, `fora_do_recife`, `grade_calor`, `gerar_mapa` |
-| `eficacia.py` | As EDLs funcionaram? | `grupos`, `somas_por_coorte`, `efeito_por_coorte`, `efeito_geral`, `bootstrap`, `analisar` |
-| `contexto.py` | Dados externos ao lado do IDO | `serie_semanal`, `defasagens`, `por_bairro` |
+| `analise/indices.py` | IPO, IDO e atraso | `calcular_indices`, `serie_mensal`, `resumir_latencia` |
+| `analise/cobertura.py` | Ovitrampa × EDL | `calcular_cobertura`, `bairros_com_edl_oculta`, `confiabilidade_por_ds` |
+| `analise/mapa.py` | Ponto quente, ranking, persistência, calor, GeoJSON | `armadilhas_no_periodo`, `prioridade_bairros`, `persistencia`, `fora_do_recife`, `grade_calor`, `gerar_mapa` |
+| `analise/eficacia.py` | As EDLs funcionaram? | `grupos`, `somas_por_coorte`, `efeito_por_coorte`, `efeito_geral`, `bootstrap`, `analisar` |
+| `analise/contexto.py` | Dados externos ao lado do IDO | `serie_semanal`, `defasagens`, `por_bairro` |
 | `qualidade.py` | Diagnóstico, 11 verificações, auditoria | `diagnosticar_*`, `verificar`, `auditoria` |
 | `saidas.py` | Pontos do mapa do app e página web | `pontos_mapa`, `gerar_pagina` |
 | `carga.py` | SHA-256, SQLite, catálogo | `impressao_digital`, `nada_mudou`, `gravar_banco`, `catalogo` |
@@ -185,7 +187,7 @@ Sem nada baixado, a etapa 7 é pulada e o resto do pipeline roda igual.
 ## Fontes externas: como entram
 
 ```
-python -m pipeline.extracao.externas [--inicio 2024-01-01] [--neon]
+PYTHONPATH=src python -m pipeline.extracao.externas [--inicio 2024-01-01] [--neon]
 ```
 
 | Fonte | Endereço | Arquivo guardado |
@@ -209,18 +211,18 @@ python -m pipeline.extracao.externas [--inicio 2024-01-01] [--neon]
 
 ## Como mudar o pipeline sem quebrar
 
-1. **Regra nova de limpeza**: uma função em `tratamento.py` (ou no módulo da etapa), chamada
-   em `__main__.py`. Se ela muda valores, guarde o original numa coluna `*_original` e acrescente
+1. **Regra nova de limpeza**: uma função em `src/pipeline/tratamento.py` (ou no módulo da etapa), chamada
+   em `src/pipeline/__main__.py`. Se ela muda valores, guarde o original numa coluna `*_original` e acrescente
    a auditoria em `qualidade.auditoria`.
-2. **Número novo** (raio, janela, limite): em `config.py`, com o motivo no comentário.
+2. **Número novo** (raio, janela, limite): em `src/pipeline/config.py`, com o motivo no comentário.
 3. **Teste** em `tests/pipeline/` com um caso pequeno feito à mão:
    `python -m pytest tests -q`.
-4. `python -m pipeline --forcar` e confira que as 11 verificações passam.
+4. `python main.py --forcar` e confira que as 11 verificações passam.
 5. `python tests/conferencia_manual_indices.py`: o IPO e o IDO de 5 recortes recalculados à
    mão nas células das planilhas.
 6. Registre a decisão em `DECISOES-DE-LIMPEZA.md` (problema, decisão, efeito medido).
 7. Se a regra afeta a leitura do Neon: `python tests/comparar_neon_planilhas.py`.
-8. Tabela ou coluna nova: `docs/dicionario-de-dados.md` e `CATALOGO` em `carga.py`.
+8. Tabela ou coluna nova: `docs/dicionario-de-dados.md` e `CATALOGO` em `src/pipeline/carga.py`.
 
 O relatório Quarto (`reports/relatorio-eda.qmd`) é o único código em R: lê os CSV de
 `data/processed/` e faz os gráficos com ggplot2.

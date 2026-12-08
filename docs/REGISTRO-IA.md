@@ -539,6 +539,20 @@ antigos das contas de demonstração foram trocados por testes do visitante, que
 
 ---
 
+## 2026-12-08 — Alinhamento da documentação com a estrutura atual
+
+**Pedido:** conferir se o repositório e toda a documentação no GitHub estão conformes para avaliação do professor, fechando o PR antigo (#10) e corrigindo pontos desatualizados.
+
+**O que foi feito:**
+- Fechamento do PR #10 (`claude/nice-darwin-qu5r3h`), já superado pelos PRs #11 e #12.
+- Atualização dos caminhos e comandos legados para a estrutura `src/` (`python main.py`, `PYTHONPATH=src python -m pipeline.extracao.*`, `src/pipeline/analise/*.py`, `src/etl/`, `src/app/`, `src/mcp_server/`) em `README.md`, `docs/arquitetura.md`, `docs/pipeline.md`, `docs/repositorio.md`, `docs/dicionario-de-dados.md`, `docs/roadmap.md`, `docs/roteiro-slides-sr2.md` e `data/raw/README.md`.
+- Atualização da contagem de testes (`102 passed, 3 skipped`: 60 pipeline, 26 app, 16 MCP) em `README.md`, `docs/arquitetura.md`, `docs/repositorio.md` e `docs/roteiro-slides-sr2.md`.
+- Atualização de `docs/README.md` com links relativos clicáveis (incluindo `src/etl/README.md`, `docs/mcp-agente.md` e `docs/roteiro-slides-sr2.md`), remoção de lembretes internos do Notion em `README.md` e `docs/roadmap.md`, atualização do status do GitHub Actions em `docs/repositorio.md` e alinhamento da seção 9 de `docs/acessibilidade.md` ao modo visitante e ao preparo sob demanda via Neon.
+
+**Como foi conferido:** verificação automática de links relativos em todos os `*.md` (0 quebrados) e suíte completa `python3 -m pytest -q` (102 passed, 3 skipped).
+
+---
+
 ## Como este registro é mantido
 
 Uma entrada por bloco de trabalho, no dia em que ocorre. Entradas não são
