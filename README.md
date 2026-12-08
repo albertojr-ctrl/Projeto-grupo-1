@@ -61,18 +61,18 @@ flowchart LR
   C["Cadastro de EDL<br/>e shapefiles"] -- "extracao.neon carregar" --> N
   API["InfoDengue · Open-Meteo<br/>IBGE · INMET"] -- "extracao.externas" --> N
   N --> P1["1 Extração"]
-  subgraph PY["python -m pipeline"]
+  subgraph PY["python main.py"]
     P1 --> P2["2 Tratamento"] --> P3["3 Índices"] --> P4["4 Cobertura"]
     P4 --> P5["5 Mapa"] --> P6["6 Eficácia"] --> P7["7 Contexto"] --> P8["8 Carga"]
   end
   P8 --> DB[("miravec.sqlite")]
-  DB --> APP["App com login"]
+  DB --> APP["App com login + IA"]
   P8 --> CSV["CSV"] --> REL["Relatório Quarto (R)"]
   P8 --> WEB["Página web"]
 ```
 
-As 8 etapas são 8 arquivos em `pipeline/`; todas as regras numéricas estão em
-`pipeline/config.py`. Detalhe e efeito de cada regra: [docs/pipeline.md](docs/pipeline.md).
+As 8 etapas estão em `src/pipeline/`; todas as regras numéricas estão em
+`src/pipeline/config.py`. Detalhe e efeito de cada regra: [docs/pipeline.md](docs/pipeline.md).
 
 ## Fontes externas
 
@@ -83,28 +83,28 @@ As 8 etapas são 8 arquivos em `pipeline/`; todas as regras numéricas estão em
 | **IBGE, Censo 2022** | População por bairro: armadilhas e EDLs por 10 mil habitantes |
 | **INMET, estação A301** | Chuva medida no Recife, para conferir o Open-Meteo. A API pede `INMET_TOKEN`; sem ele a fonte fica de fora e não é citada no app |
 
-`python -m pipeline.extracao.externas` baixa e guarda a resposta **bruta** com SHA-256; o
+`PYTHONPATH=src python -m pipeline.extracao.externas` baixa e guarda a resposta **bruta** com SHA-256; o
 pipeline lê o que foi guardado, nunca a API, para o resultado ser reproduzível.
 
 ## Boas práticas de engenharia de dados
 
 | Prática | Como aparece no projeto | Onde |
 |---|---|---|
-| Extração do banco | Com `--fonte neon` **todo** dado vem do Postgres do Neon: leituras do ETL-GEVACZ, cadastro de EDL e shapefiles da camada bruta, respostas das APIs. Só as colunas usadas; credencial fora do código | `pipeline/extracao/neon.py` |
-| Sem troca silenciosa de fonte | Se o Neon foi escolhido e falha, o pipeline para com a causa | `pipeline/__main__.py` |
-| Camada bruta no banco | Cadastro de EDL célula a célula, shapefiles com atributos em JSON e geometria em WKT, respostas das APIs em bytes, tudo com SHA-256; ida e volta conferidas antes de gravar | `extracao/neon.py carregar`, `extracao/externas.py` |
+| Extração do banco | Com `--fonte neon` **todo** dado vem do Postgres do Neon: leituras do ETL-GEVACZ, cadastro de EDL e shapefiles da camada bruta, respostas das APIs. Só as colunas usadas; credencial fora do código | `src/pipeline/extracao/neon.py` |
+| Sem troca silenciosa de fonte | Se o Neon foi escolhido e falha, o pipeline para com a causa | `src/pipeline/__main__.py` |
+| Camada bruta no banco | Cadastro de EDL célula a célula, shapefiles com atributos em JSON e geometria em WKT, respostas das APIs em bytes, tudo com SHA-256; ida e volta conferidas antes de gravar | `src/pipeline/extracao/neon.py carregar`, `src/pipeline/extracao/externas.py` |
 | Camadas e catálogo | Bruto (Neon) → tratado → analítico → controle; cada tabela com camada, grão, descrição e linhas | `catalogo.csv`, tabela `catalogo` |
-| Uma função por regra | Cada regra de limpeza tem nome, guarda o valor original e tem item em `DECISOES-DE-LIMPEZA.md` | `pipeline/tratamento.py` |
-| Parâmetros num lugar só | Raio, janelas, tolerâncias e limites | `pipeline/config.py` |
-| Execução incremental | SHA-256 de cada entrada e do código; se nada mudou, avisa e para | `pipeline/carga.py` |
+| Uma função por regra | Cada regra de limpeza tem nome, guarda o valor original e tem item em `DECISOES-DE-LIMPEZA.md` | `src/pipeline/tratamento.py` |
+| Parâmetros num lugar só | Raio, janelas, tolerâncias e limites | `src/pipeline/config.py` |
+| Execução incremental | SHA-256 de cada entrada e do código; se nada mudou, avisa e para | `src/pipeline/carga.py` |
 | Carga segura | Banco gravado numa cópia e trocado no fim; `execucoes` e `fontes` guardam o histórico | `data/processed/miravec.sqlite` |
 | Auditoria valor a valor | Cada data, contagem, chave e coordenada alterada, com original, tratado e regra | `data/processed/auditoria/` |
-| Validação a cada execução | 11 regras com trava Write-Audit-Publish: bloqueia publicação de `miravec.sqlite` e manifesto se alguma regra falhar | `pipeline/qualidade.py`, `pipeline/__main__.py` |
-| Testes | 50 do pipeline (regras, leitores das APIs com respostas de exemplo, ida e volta pelo banco) e 12 do app, sem dados nem rede | `tests/` |
+| Validação a cada execução | 11 regras com trava Write-Audit-Publish: bloqueia publicação de `miravec.sqlite` e manifesto se alguma regra falhar | `src/pipeline/qualidade.py`, `src/pipeline/__main__.py` |
+| Testes | 102 testes passando sem dados nem rede (60 do pipeline, 26 do app e 16 do MCP) + 3 condicionais (pipeline rodado / Postgres) | `tests/` |
 | Conferência independente | IPO e IDO de 5 recortes recalculados à mão nas células; a versão em Python deu as mesmas tabelas que a antiga em R | `tests/conferencia_manual_indices.py`, item 41 |
 | Fonte conferida contra a origem | Neon × planilhas, leitura a leitura | `tests/comparar_neon_planilhas.py` |
-| Pendências devolvidas à origem | 288 leituras para a GEVACZ conferir, respondidas pelo agente no app | `pendencias_leituras`, `app/` |
-| Robustez da análise | Placebo da eficácia e persistência dos pontos quentes (48% já eram quentes um ano antes, contra 25% ao acaso) | `pipeline/eficacia.py`, `pipeline/mapa.py` |
+| Pendências devolvidas à origem | 288 leituras para a GEVACZ conferir, respondidas pelo agente no app | `pendencias_leituras`, `src/app/` |
+| Robustez da análise | Placebo da eficácia e persistência dos pontos quentes (48% já eram quentes um ano antes, contra 25% ao acaso) | `src/pipeline/analise/eficacia.py`, `src/pipeline/analise/mapa.py` |
 | Log | Tudo o que sai na tela | `logs/pipeline_<data>.log` |
 
 ## Limites desta versão
@@ -212,13 +212,11 @@ todos os visitantes; veja `docs/COMO-EXECUTAR.md`).
 
 ## Backlog → evidência
 
-O status no Notion precisa ser atualizado pelo grupo.
-
 | Épico | Situação | Evidência |
 |---|---|---|
 | Fundação técnica do repositório | feito | `data/raw`, `data/processed`, `src/pipeline`, `reports`; `.gitignore`; `requirements.txt` |
 | Dicionário de dados do case | feito | `docs/dicionario-de-dados.md` (tipo, granularidade, unidade, tarefa por variável; fontes externas); `docs/inventario_edl.py` |
-| Pipeline de preparação | feito, **em Python** (o backlog pede R e tidyverse; decisão do grupo em 28/11/2026, item 41; combinar com o professor) | `src/pipeline/`, `docs/pipeline.md`, `docs/DECISOES-DE-LIMPEZA.md`; IPO e IDO conferidos à mão |
+| Pipeline de preparação | feito, **em Python** (migrado de R/tidyverse para Python em 28/11/2026 com paridade verificada, item 41 de `DECISOES-DE-LIMPEZA.md`; R mantido no relatório Quarto) | `src/pipeline/`, `docs/pipeline.md`, `docs/DECISOES-DE-LIMPEZA.md`; IPO e IDO conferidos à mão |
 | Análise exploratória e relatório Quarto | feito (em R) | `reports/relatorio-eda.qmd` e `.html` |
 | Visualização exploratória em Python | feito | `notebooks/serie_ovitrampas.ipynb` |
 | Página web de visualização | feito | `web/`, mapa em Vega-Lite validado no schema |

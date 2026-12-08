@@ -82,8 +82,7 @@ precisa de conferência (2ª contagem), histórico de alterações e acordo com 
 
 **Próximos passos:**
 
-1. Rodar `python -m pipeline.extracao.externas --neon` num computador com internet e conferir
-   os números da página Contexto (o ambiente em que o código foi escrito não alcança as APIs).
+1. **Feito em 29/11/2026** para InfoDengue, Open-Meteo e IBGE; falta obter `INMET_TOKEN` (ou CSV anual) e rodar `PYTHONPATH=src python -m pipeline.extracao.externas --neon` para incluir o INMET A301 no Neon.
 2. Conferir com `contexto.conferir_chuva` se o Open-Meteo bate com o INMET A301 no Recife.
 3. Chuva por bairro: a APAC tem postos pluviométricos mais densos, mas sem API aberta; pedir
    os dados à APAC ou usar o CEMADEN (pluviômetros automáticos).
@@ -93,7 +92,7 @@ precisa de conferência (2ª contagem), histórico de alterações e acordo com 
 
 **Regras para trazer uma fonte nova** (mantêm o critério de Engenharia de Dados):
 
-1. Extrator em `pipeline/extracao/externas.py` que guarda a resposta **bruta** em
+1. Extrator em `src/pipeline/extracao/externas.py` que guarda a resposta **bruta** em
    `data/raw/externas/<fonte>/` e no Neon (`miravec_externas`), com data e SHA-256.
 2. O pipeline lê o que foi guardado, não a API, para ser reproduzível.
 3. Leitor que recebe bytes, com uma resposta de exemplo em `tests/pipeline/fixtures/` e teste.
@@ -114,4 +113,3 @@ A planilha tem endereço do imóvel onde fica a ovitrampa. Antes de publicar:
 - Confirmar com a GEVACZ: fator ×100 do IDO, ovitrampa seca, código REC, raio de 500 m,
   significado de "envio ao distrito", datas de instalação que faltam (175 locais).
 - Corrigir no ETL-GEVACZ os defeitos descritos nos itens 28 e 29 de `DECISOES-DE-LIMPEZA.md`.
-- Atualizar o backlog no Notion com o app e o login.
