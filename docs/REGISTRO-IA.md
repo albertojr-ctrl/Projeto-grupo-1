@@ -553,6 +553,19 @@ antigos das contas de demonstração foram trocados por testes do visitante, que
 
 ---
 
+## 2026-12-12 — Relatório completo de racionalização do Projeto Final (Markdown e PDF)
+
+**Pedido:** elaborar o relatório de racionalização completo do MIRAVEC conforme a estrutura da AV1, atualizado para todo o sistema entregue sobre os dados reais da GEVACZ e a versão final publicada.
+
+**O que foi feito:**
+- Redação do documento completo [docs/racionalizacao.md](racionalizacao.md), seguindo as 18 seções e o Anexo (A–E) da AV1 sobre a arquitetura final em 4 camadas, base real (`152.513` leituras nos 8 DS, `379` locais ativos de EDL, 4 APIs externas, Neon PostgreSQL e modo visitante LGPD), conferência quádrupla, análises de eficácia/sensibilidade e auditoria de acessibilidade.
+- Compilação da versão em PDF [reports/racionalizacao-final.pdf](../reports/racionalizacao-final.pdf) com diagramas de arquitetura, evolução DiD e evolução do produto, gráficos em Python, gráficos do relatório Quarto (R/ggplot2), evidências visuais da vista V2 (AV1) e simulação de daltonismo.
+- Atualização dos índices em [README.md](../README.md), [docs/README.md](README.md) e deste registro.
+
+**Como foi conferido:** inspeção visual de todas as 25 páginas do PDF compilado, verificação automática de links relativos em todos os `*.md` (`0` quebrados) e execução da suíte `python3 -m pytest -q` (`102 passed, 3 skipped`).
+
+---
+
 ## Como este registro é mantido
 
 Uma entrada por bloco de trabalho, no dia em que ocorre. Entradas não são

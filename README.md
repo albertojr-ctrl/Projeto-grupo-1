@@ -296,6 +296,7 @@ de lacuna levaria a recomendar uma EDL onde já existe uma (itens 9 e 17 de
 
 ## Documentos
 
+- [docs/racionalizacao.md](docs/racionalizacao.md) e [reports/racionalizacao-final.pdf](reports/racionalizacao-final.pdf): relatório completo de racionalização do Projeto Final (18 seções + Anexo A–E)
 - [docs/README.md](docs/README.md): mapa da documentação e glossário
 - [docs/mcp-agente.md](docs/mcp-agente.md): servidor MCP e Assistente IA no dashboard
 - [docs/roteiro-slides-sr2.md](docs/roteiro-slides-sr2.md): roteiro técnico para apresentação da SR2 (Engenharia de Dados)

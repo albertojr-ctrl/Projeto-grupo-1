@@ -18,6 +18,7 @@ Por onde começar, conforme o que você quer.
 | Mudar o código sem quebrar nada; o que não vai para o git | [repositorio.md](repositorio.md) |
 | Saber o que vem depois (publicar, login por e-mail, chuva por bairro, LGPD) | [roadmap.md](roadmap.md) |
 | Ver a acessibilidade medida (contraste, daltonismo, auditoria) | [acessibilidade.md](acessibilidade.md) |
+| Ler o relatório completo de racionalização do Projeto Final | [racionalizacao.md](racionalizacao.md) · [PDF compilado](../reports/racionalizacao-final.pdf) |
 | Aplicar o teste com usuário da GEVACZ | [validacao/roteiro-teste-gevacz.md](validacao/roteiro-teste-gevacz.md) |
 
 ## Glossário
